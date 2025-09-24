@@ -127,7 +127,7 @@ import AssignScheduleToApplicantsInterviewer from './components/AssignScheduleTo
 
 import EmailTemplateManager from './components/EmailTemplateManager';
 import Announcement from './components/Announcement';
-
+import ExamPermit from "./components/ExamPermit";
 
 function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -404,7 +404,7 @@ function App() {
               <Route path="/class_list/css/:curriculum_id/:dstID/:courseID/:professorID" element={<ProtectedRoute><StudentList /></ProtectedRoute>} />
               <Route path="/email_template_manager" element={<ProtectedRoute><EmailTemplateManager /></ProtectedRoute>} />
               <Route path="/announcement" element={<ProtectedRoute><Announcement /></ProtectedRoute>} />
-
+              <Route path="/exam_permit" element={<ExamPermit />} />
 
 
             </Routes>

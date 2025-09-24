@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import axios from "axios";
 import { Button, Box, TextField, Container, Card, Typography, FormHelperText, FormControl, InputLabel, Select, MenuItem, Modal, FormControlLabel, Checkbox, IconButton } from "@mui/material";
 import { Link } from "react-router-dom";
@@ -18,6 +18,8 @@ import barangays from "../data/barangay.json";
 import { useNavigate } from 'react-router-dom';
 import { motion } from "framer-motion";
 import PictureAsPdfIcon from "@mui/icons-material/PictureAsPdf";
+import ExamPermit from "../components/ExamPermit";
+
 
 const Dashboard1 = (props) => {
   const navigate = useNavigate();
@@ -80,6 +82,7 @@ const Dashboard1 = (props) => {
     const storedID = localStorage.getItem("person_id");
     const keys = JSON.parse(localStorage.getItem("dashboardKeys") || "{}");
     navigate(`/dashboard/${keys.step1}`);
+    const userId = localStorage.getItem("person_id");
 
 
     const overrideId = props?.adminOverridePersonId; // new
@@ -489,7 +492,69 @@ const Dashboard1 = (props) => {
     return isValid;
   };
 
+  const divToPrintRef = useRef();
+  const [showPrintView, setShowPrintView] = useState(false);
 
+  const printDiv = () => {
+    const divToPrint = divToPrintRef.current;
+    if (divToPrint) {
+      const newWin = window.open("", "Print-Window");
+      newWin.document.open();
+      newWin.document.write(`
+        <html>
+          <head>
+            <title>Examination Permit</title>
+            <style>
+              @page { size: A4; margin: 0; }
+              body {
+                margin: 0;
+                padding: 0;
+                display: flex;
+                margin-left: "
+                justify-content: center;
+                align-items: center;
+                min-height: 100vh;
+              }
+              .print-container {
+                width: 8.5in;
+                min-height: 11in;
+                margin: auto;
+                background: white;
+              }
+              * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            </style>
+          </head>
+          <body onload="window.print(); setTimeout(() => window.close(), 100);">
+            <div class="print-container">${divToPrint.innerHTML}</div>
+          </body>
+        </html>
+      `);
+      newWin.document.close();
+    }
+  };
+
+  const handleExamPermitClick = async () => {
+  try {
+    // ✅ fetch verified exam applicants
+    const res = await axios.get("http://localhost:5000/api/verified-exam-applicants");
+    const verified = res.data.some(a => a.person_id === parseInt(userID));
+
+    if (!verified) {
+      alert("❌ You cannot print the Exam Permit until all required documents are verified.");
+      return;
+    }
+
+    // ✅ Render permit and print
+    setShowPrintView(true);
+    setTimeout(() => {
+      printDiv();
+      setShowPrintView(false); // cleanup after printing
+    }, 500);
+  } catch (err) {
+    console.error("Error verifying exam permit eligibility:", err);
+    alert("⚠️ Unable to check document verification status right now.");
+  }
+};
 
 
   const links = [
@@ -498,32 +563,33 @@ const Dashboard1 = (props) => {
     { to: "/personal_data_form", label: "Personal Data Form" },
     { to: "/office_of_the_registrar", label: "Application For EARIST College Admission" },
     { to: "/admission_services", label: "Application/Student Satisfactory Survey" },
-    { to: "/admission_services", label: "Examination Permit" },
+    { label: "Examination Permit", onClick: handleExamPermitClick }, // ✅
   ];
 
+  const [canPrintPermit, setCanPrintPermit] = useState(false);
 
-  // 🔒 Disable right-click
-  document.addEventListener('contextmenu', (e) => e.preventDefault());
+  useEffect(() => {
+    if (!userID) return;
+    axios.get("http://localhost:5000/api/verified-exam-applicants")
+      .then(res => {
+        const verified = res.data.some(a => a.person_id === parseInt(userID));
+        setCanPrintPermit(verified);
+      });
+  }, [userID]);
 
-  // 🔒 Block DevTools shortcuts + Ctrl+P silently
-  document.addEventListener('keydown', (e) => {
-    const isBlockedKey =
-      e.key === 'F12' || // DevTools
-      e.key === 'F11' || // Fullscreen
-      (e.ctrlKey && e.shiftKey && (e.key.toLowerCase() === 'i' || e.key.toLowerCase() === 'j')) || // Ctrl+Shift+I/J
-      (e.ctrlKey && e.key.toLowerCase() === 'u') || // Ctrl+U (View Source)
-      (e.ctrlKey && e.key.toLowerCase() === 'p');   // Ctrl+P (Print)
 
-    if (isBlockedKey) {
-      e.preventDefault();
-      e.stopPropagation();
-    }
-  });
 
 
   // dot not alter
   return (
     <Box sx={{ height: "calc(100vh - 150px)", overflowY: "auto", paddingRight: 1, backgroundColor: "transparent" }}>
+
+      {/* ✅ Hidden render of ExamPermit for printing */}
+      {showPrintView && (
+        <div ref={divToPrintRef} style={{ display: "block" }}>
+          <ExamPermit />
+        </div>
+      )}
       {/* Notice Header */}
       <Box
         sx={{
@@ -594,7 +660,7 @@ const Dashboard1 = (props) => {
         {links.map((lnk, i) => (
           <motion.div
             key={i}
-            style={{ flex: "0 0 calc(30% - 16px)" }} // fixed width for consistent centering
+            style={{ flex: "0 0 calc(30% - 16px)" }}
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: i * 0.1, duration: 0.4 }}
@@ -608,20 +674,26 @@ const Dashboard1 = (props) => {
                 display: "flex",
                 flexDirection: "row",
                 alignItems: "center",
-                justifyContent: "center", // Centers content inside each card
+                justifyContent: "center",
                 textAlign: "center",
                 p: 1.5,
+                cursor: "pointer",
                 "&:hover": {
                   transform: "scale(1.05)",
                   transition: "0.3s ease-in-out",
                 },
               }}
+              onClick={() => {
+                if (lnk.onClick) {
+                  lnk.onClick();       // ✅ run handler for Examination Permit
+                } else if (lnk.to) {
+                  navigate(lnk.to);    // ✅ navigate if it has a `to`
+                }
+              }}
             >
               <PictureAsPdfIcon sx={{ fontSize: 35, color: "#6D2323", mr: 1.5 }} />
-              <Link
-                to={lnk.to}
-                style={{
-                  textDecoration: "none",
+              <Typography
+                sx={{
                   color: "#6D2323",
                   fontFamily: "Arial",
                   fontWeight: "bold",
@@ -629,7 +701,7 @@ const Dashboard1 = (props) => {
                 }}
               >
                 {lnk.label}
-              </Link>
+              </Typography>
             </Card>
           </motion.div>
         ))}

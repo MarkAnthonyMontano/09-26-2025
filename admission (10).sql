@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Host: 127.0.0.1
--- Generation Time: Sep 22, 2025 at 07:50 PM
+-- Generation Time: Sep 24, 2025 at 05:52 PM
 -- Server version: 10.4.32-MariaDB
 -- PHP Version: 8.2.12
 
@@ -254,6 +254,33 @@ INSERT INTO `admission_exam` (`id`, `person_id`, `English`, `Science`, `Filipino
 -- --------------------------------------------------------
 
 --
+-- Table structure for table `announcements`
+--
+
+CREATE TABLE `announcements` (
+  `id` int(11) NOT NULL,
+  `title` varchar(255) NOT NULL,
+  `content` text NOT NULL,
+  `valid_days` int(11) NOT NULL DEFAULT 7,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `expires_at` timestamp GENERATED ALWAYS AS (`created_at` + interval `valid_days` day) STORED,
+  `target_role` enum('student','faculty','applicant') NOT NULL,
+  `creator_role` enum('student','faculty','applicant') NOT NULL,
+  `creator_id` int(11) NOT NULL,
+  `file_path` varchar(255) DEFAULT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+--
+-- Dumping data for table `announcements`
+--
+
+INSERT INTO `announcements` (`id`, `title`, `content`, `valid_days`, `created_at`, `target_role`, `creator_role`, `creator_id`, `file_path`) VALUES
+(3, 'Enrollment', 'Eto pwede na\r\n', 7, '2025-09-23 06:20:52', 'applicant', 'faculty', 1, '3_announcement.png'),
+(4, 'Hello', 'May PASOK GUYS', 7, '2025-09-23 08:32:46', 'applicant', 'faculty', 1, NULL);
+
+-- --------------------------------------------------------
+
+--
 -- Table structure for table `applicant_numbering_table`
 --
 
@@ -477,7 +504,8 @@ INSERT INTO `applicant_numbering_table` (`applicant_number`, `person_id`) VALUES
 ('2025100208', 315),
 ('2025100209', 316),
 ('2025100210', 317),
-('2025100211', 318);
+('2025100211', 318),
+('2025100212', 319);
 
 -- --------------------------------------------------------
 
@@ -747,7 +775,7 @@ INSERT INTO `exam_applicants` (`id`, `schedule_id`, `applicant_id`, `email_sent`
 (200, NULL, '2025100200', 0),
 (319, NULL, '2025100201', 0),
 (320, NULL, '2025100204', 0),
-(321, NULL, '2025100203', 0),
+(321, 22, '2025100203', 0),
 (322, NULL, '2025100205', 0);
 
 -- --------------------------------------------------------
@@ -849,7 +877,8 @@ INSERT INTO `interview_applicants` (`id`, `schedule_id`, `applicant_id`, `email_
 (56, NULL, '2025100206', 0, '', 0, '2025-09-17 05:47:54'),
 (57, NULL, '2025100207', 0, NULL, 0, '2025-09-17 05:47:54'),
 (58, NULL, '2025100208', 0, NULL, 0, '2025-09-17 05:47:54'),
-(59, NULL, '2025100209', 0, NULL, 0, '2025-09-17 05:47:54');
+(59, NULL, '2025100209', 0, NULL, 0, '2025-09-17 05:47:54'),
+(60, NULL, '2025100212', 0, 'Waiting List', NULL, '2025-09-24 07:38:07');
 
 -- --------------------------------------------------------
 
@@ -1100,11 +1129,11 @@ CREATE TABLE `person_status_table` (
 --
 
 INSERT INTO `person_status_table` (`id`, `person_id`, `applicant_id`, `exam_status`, `interview_status`, `requirements`, `residency`, `student_registration_status`, `exam_result`, `hs_ave`, `qualifying_result`, `interview_result`) VALUES
-(1, 1, 2025100001, 1, 1, NULL, NULL, NULL, 95, NULL, 92, 97),
+(1, 1, 2025100001, 1, 1, 0, NULL, NULL, 95, NULL, 92, 97),
 (2, 2, 2025100002, NULL, NULL, NULL, NULL, NULL, 90, NULL, 91, 89),
 (3, 3, 2025100003, NULL, NULL, NULL, NULL, NULL, 87, NULL, 90, 83),
 (4, 4, 2025100004, NULL, NULL, NULL, NULL, NULL, 92, NULL, 94, 90),
-(5, 5, 2025100005, NULL, NULL, NULL, NULL, NULL, 93, NULL, 85, 100),
+(5, 5, 2025100005, NULL, NULL, 0, NULL, NULL, 93, NULL, 85, 100),
 (6, 6, 2025100006, NULL, NULL, NULL, NULL, NULL, 94, NULL, 94, 93),
 (7, 7, 2025100007, NULL, NULL, NULL, NULL, NULL, 95, NULL, 91, 98),
 (8, 8, 2025100008, NULL, NULL, NULL, NULL, NULL, 83, NULL, 81, 84),
@@ -1310,7 +1339,8 @@ INSERT INTO `person_status_table` (`id`, `person_id`, `applicant_id`, `exam_stat
 (1609, 315, 2025100208, NULL, 0, 0, 0, 0, 0, 0, 0, 0),
 (1610, 316, 2025100209, NULL, 0, 0, 0, 0, 0, 0, 0, 0),
 (1612, 317, 2025100210, 0, 0, 0, 0, 0, 0, 0, 0, 0),
-(1613, 318, 2025100211, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+(1613, 318, 2025100211, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+(1614, 319, 2025100212, 0, 0, 0, 0, 0, 0, 0, 0, 0);
 
 -- --------------------------------------------------------
 
@@ -1689,7 +1719,8 @@ INSERT INTO `person_table` (`person_id`, `profile_img`, `campus`, `academicProgr
 (315, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 1),
 (316, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 1),
 (317, NULL, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 1),
-(318, '2025100211_1by1_2025.jpg', 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 1);
+(318, '2025100211_1by1_2025.jpg', 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 1),
+(319, NULL, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 1);
 
 -- --------------------------------------------------------
 
@@ -1756,16 +1787,16 @@ INSERT INTO `requirement_uploads` (`upload_id`, `requirements_id`, `person_id`, 
 (119, 4, 3, 1, '2025100003_CertificateOfGraduatingClass_2025.pdf', 'MONTAÃ?O, MARK ANTHONY.pdf', NULL, NULL, 'Documents Verified & ECAT', NULL, 1, '2025-08-23 15:11:56', NULL),
 (120, 1, 2, NULL, '2025100002_BirthCertificate_2025.pdf', 'National_Skill_Registration_Program_Jobseeker_Registration_Form.pdf', NULL, NULL, NULL, NULL, NULL, '2025-09-12 01:25:08', 61),
 (121, 1, 2, 1, '2025100002_BirthCertificate_2025.pdf', 'National_Skill_Registration_Program_Jobseeker_Registration_Form.pdf', 'Good Moral is outdated must be 2022', 0, 'On process', NULL, 1, '2025-09-12 01:25:08', 61),
-(126, 1, 1, NULL, '2025100001_BirthCertificate_2025.pdf', 'Certifate_of_registration (1).pdf', NULL, 1, 'Documents Verified & ECAT', NULL, NULL, '2025-09-06 13:35:27', 61),
-(128, 2, 1, NULL, '2025100001_Form138_2025.pdf', 'Certifate_of_registration (1).pdf', NULL, 1, 'Documents Verified & ECAT', NULL, NULL, '2025-09-06 13:35:27', 61),
-(130, 4, 1, NULL, '2025100001_CertificateOfGraduatingClass_2025.pdf', 'Recommendation-MIS-new-SA-7-2025.pdf', NULL, 1, 'Documents Verified & ECAT', NULL, NULL, '2025-09-06 13:35:27', 61),
-(133, 3, 1, NULL, '2025100001_GoodMoralCharacter_2025.jpg', 'Purple and White Boxes Work Schedule Planner.jpg', NULL, 1, 'Documents Verified & ECAT', NULL, NULL, '2025-09-06 13:35:27', 61),
+(126, 1, 1, 0, '2025100001_BirthCertificate_2025.pdf', 'Certifate_of_registration (1).pdf', NULL, 1, 'Documents Verified & ECAT', '[]', 0, '2025-09-06 13:35:27', NULL),
+(128, 2, 1, 0, '2025100001_Form138_2025.pdf', 'Certifate_of_registration (1).pdf', NULL, 1, 'Documents Verified & ECAT', '[]', 0, '2025-09-06 13:35:27', NULL),
+(130, 4, 1, 0, '2025100001_CertificateOfGraduatingClass_2025.pdf', 'Recommendation-MIS-new-SA-7-2025.pdf', NULL, 1, 'Documents Verified & ECAT', '[]', 0, '2025-09-06 13:35:27', NULL),
+(133, 3, 1, 0, '2025100001_GoodMoralCharacter_2025.jpg', 'Purple and White Boxes Work Schedule Planner.jpg', NULL, 1, 'Documents Verified & ECAT', '[]', 0, '2025-09-06 13:35:27', NULL),
 (134, 1, 306, NULL, '2025100061_BirthCertificate_2025.png', '2.png', NULL, 1, NULL, NULL, NULL, '2025-09-06 19:29:09', 61),
 (135, 2, 306, NULL, '2025100061_Form138_2025.png', '3.png', NULL, 2, NULL, NULL, NULL, '2025-09-06 19:29:10', 61),
 (136, 3, 306, NULL, '2025100061_GoodMoralCharacter_2025.png', '4.png', NULL, 1, NULL, NULL, NULL, '2025-09-06 19:29:11', 61),
 (137, 4, 306, NULL, '2025100061_CertificateOfGraduatingClass_2025.png', '5.png', NULL, 2, NULL, NULL, NULL, '2025-09-06 19:29:12', 61),
 (138, 5, 306, 1, '2025100061_VaccineCard_2025.png', '4.png', NULL, NULL, 'Documents Verified & ECAT', NULL, 1, '2025-09-06 19:29:05', 61),
-(139, 5, 1, NULL, '2025100001_VaccineCard_2025.pdf', 'Certifate_of_registration (2).pdf', NULL, 1, NULL, NULL, NULL, '2025-09-08 09:40:09', 61),
+(139, 5, 1, 0, '2025100001_VaccineCard_2025.pdf', 'Certifate_of_registration (2).pdf', NULL, 1, NULL, '[]', 0, '2025-09-08 09:40:09', NULL),
 (140, 1, 307, NULL, '2025100201_BirthCertificate_2025.pdf', 'Certifate_of_registration (2).pdf', NULL, 1, 'Documents Verified & ECAT', '[]', 1, '2025-09-12 14:39:46', NULL),
 (141, 2, 307, NULL, '2025100201_Form138_2025.jpg', 'Purple and White Boxes Work Schedule Planner.jpg', NULL, 1, 'Documents Verified & ECAT', '[]', 1, '2025-09-12 14:39:46', NULL),
 (142, 3, 307, NULL, '2025100201_GoodMoralCharacter_2025.jpg', 'Purple and White Boxes Work Schedule Planner (1).jpg', NULL, 1, 'Documents Verified & ECAT', '[]', 1, '2025-09-12 14:39:46', NULL),
@@ -1785,10 +1816,10 @@ INSERT INTO `requirement_uploads` (`upload_id`, `requirements_id`, `person_id`, 
 (159, 1, 61, NULL, '2025100061_BirthCertificate_2025.pdf', 'Certifate_of_registration (2).pdf', NULL, 0, 'Documents Verified & ECAT', NULL, NULL, '2025-09-16 01:27:56', 61),
 (160, 1, 309, NULL, '2025100203_BirthCertificate_2025.jpg', 'resize-17567036981757482186PurpleandWhiteBoxesWorkSchedulePlanner.jpg', 'Have failing Grades', 0, 'Documents Verified & ECAT', NULL, NULL, '2025-09-16 01:29:50', 61),
 (161, 5, 61, NULL, '2025100061_VaccineCard_2025.jpg', 'my formal pic.jpg', '', 0, 'On process', NULL, NULL, '2025-09-16 01:31:17', NULL),
-(168, 1, 312, NULL, '2025100205_BirthCertificate_2025.jpg', 'my formal pic.jpg', '75% OF ATTENDANCE IS NEEDED FOR TRANSFEREE', 1, NULL, NULL, NULL, '2025-09-16 12:08:59', 61),
-(169, 2, 312, NULL, '2025100205_Form138_2025.pdf', 'Certifate_of_registration (2).pdf', 'Birth Certificate with Sarical Surname', 1, NULL, NULL, NULL, '2025-09-16 12:09:03', 61),
-(170, 3, 312, NULL, '2025100205_GoodMoralCharacter_2025.pdf', 'Mark.pdf', 'Birth Certificate with Sarical Surname', 1, NULL, NULL, NULL, '2025-09-16 12:09:06', 61),
-(171, 4, 312, NULL, '2025100205_CertificateOfGraduatingClass_2025.jpg', 'Purple and White Boxes Work Schedule Planner (1).jpg', 'Documents did not match with the Requirement', 1, NULL, NULL, NULL, '2025-09-16 12:09:16', 61),
+(168, 1, 312, NULL, '2025100205_BirthCertificate_2025.jpg', 'my formal pic.jpg', '75% OF ATTENDANCE IS NEEDED FOR TRANSFEREE', 1, 'Documents Verified & ECAT', NULL, NULL, '2025-09-16 12:08:59', 1),
+(169, 2, 312, NULL, '2025100205_Form138_2025.pdf', 'Certifate_of_registration (2).pdf', 'Birth Certificate with Sarical Surname', 1, 'Documents Verified & ECAT', NULL, NULL, '2025-09-16 12:09:03', 1),
+(170, 3, 312, NULL, '2025100205_GoodMoralCharacter_2025.pdf', 'Mark.pdf', 'Birth Certificate with Sarical Surname', 1, 'Documents Verified & ECAT', NULL, NULL, '2025-09-16 12:09:06', 1),
+(171, 4, 312, NULL, '2025100205_CertificateOfGraduatingClass_2025.jpg', 'Purple and White Boxes Work Schedule Planner (1).jpg', 'Documents did not match with the Requirement', 1, 'Documents Verified & ECAT', NULL, NULL, '2025-09-16 12:09:16', 1),
 (172, 5, 312, NULL, '2025100205_VaccineCard_2025.jpg', 'Purple and White Boxes Work Schedule Planner.jpg', 'Card No Name/Details of the Applicant', 1, 'Documents Verified & ECAT', NULL, NULL, '2025-09-16 12:09:20', 61),
 (173, 1, 313, NULL, '2025100206_BirthCertificate_2025.png', 'dhani PDS ID.png', NULL, 1, 'Documents Verified & ECAT', NULL, NULL, '2025-09-16 15:20:25', 61),
 (174, 2, 313, NULL, '2025100206_Form138_2025.jpg', 'DHANI I. SAN JOSE (1)_page-0001.jpg', NULL, 1, 'Documents Verified & ECAT', NULL, NULL, '2025-09-16 15:20:30', 61),
@@ -2026,7 +2057,8 @@ INSERT INTO `user_accounts` (`user_id`, `person_id`, `email`, `password`, `role`
 (208, 315, 'hellomark@gmail.com', '$2b$10$68XDngaOyT.eYIJ1t3APS.MKvWvunuLOb15RQ//WswRRH3j1qbQB6', 'applicant', NULL),
 (209, 316, 'rogelio@gmail.com', '$2b$10$LoSYNqF3Y7vllMXdaDGI7u9DE4OIJwcm3B9oPKBmGC8kYvfo.yHKq', 'applicant', NULL),
 (210, 317, 'markk@gmail.com', '$2b$10$IeD701UokRu8eA2Ug/5E/ukGzNsrqCgRDYB9QOHwMEKQP/I/1V2O6', 'applicant', NULL),
-(211, 318, 'piste@gmail.com', '$2b$10$V2oP.iQFeZ0zfAUztt.xEO0UmPtQCNMDL2F5L9yyvNN59VFfFacQS', 'applicant', NULL);
+(211, 318, 'piste@gmail.com', '$2b$10$V2oP.iQFeZ0zfAUztt.xEO0UmPtQCNMDL2F5L9yyvNN59VFfFacQS', 'applicant', NULL),
+(212, 319, 'elyza@gmail.com', '$2b$10$5GxBUJiDPbJK8133MO2aNOBr2NwdMJuPX2/6wPQ.Wj1yvkOUzizSy', 'applicant', NULL);
 
 --
 -- Indexes for dumped tables
@@ -2038,6 +2070,12 @@ INSERT INTO `user_accounts` (`user_id`, `person_id`, `email`, `password`, `role`
 ALTER TABLE `admission_exam`
   ADD PRIMARY KEY (`id`),
   ADD UNIQUE KEY `unique_person` (`person_id`);
+
+--
+-- Indexes for table `announcements`
+--
+ALTER TABLE `announcements`
+  ADD PRIMARY KEY (`id`);
 
 --
 -- Indexes for table `applicant_numbering_table`
@@ -2132,6 +2170,12 @@ ALTER TABLE `admission_exam`
   MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3388;
 
 --
+-- AUTO_INCREMENT for table `announcements`
+--
+ALTER TABLE `announcements`
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=5;
+
+--
 -- AUTO_INCREMENT for table `email_templates`
 --
 ALTER TABLE `email_templates`
@@ -2159,7 +2203,7 @@ ALTER TABLE `faculty_evaluation_table`
 -- AUTO_INCREMENT for table `interview_applicants`
 --
 ALTER TABLE `interview_applicants`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=60;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=61;
 
 --
 -- AUTO_INCREMENT for table `interview_exam_schedule`
@@ -2177,13 +2221,13 @@ ALTER TABLE `notifications`
 -- AUTO_INCREMENT for table `person_status_table`
 --
 ALTER TABLE `person_status_table`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=1614;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=1615;
 
 --
 -- AUTO_INCREMENT for table `person_table`
 --
 ALTER TABLE `person_table`
-  MODIFY `person_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=319;
+  MODIFY `person_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=320;
 
 --
 -- AUTO_INCREMENT for table `requirements_table`
@@ -2201,7 +2245,7 @@ ALTER TABLE `requirement_uploads`
 -- AUTO_INCREMENT for table `user_accounts`
 --
 ALTER TABLE `user_accounts`
-  MODIFY `user_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=212;
+  MODIFY `user_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=213;
 COMMIT;
 
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;

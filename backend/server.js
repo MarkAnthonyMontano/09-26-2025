@@ -9854,6 +9854,50 @@ app.post("/api/announcements/upload", announcementUpload.single("file"), async (
   }
 });
 
+app.get("/api/college/persons", async (req, res) => {
+  try {
+    // STEP 1: Get all eligible persons (from ENROLLMENT DB)
+    const [persons] = await db.execute(`
+      SELECT p.*, SUBSTRING(a.applicant_number, 5, 1) AS middle_code
+      FROM admission.person_table p
+      JOIN admission.person_status_table ps ON p.person_id = ps.person_id
+      LEFT JOIN admission.applicant_numbering_table AS a
+        ON p.person_id = a.person_id
+      WHERE ps.student_registration_status = 0
+      AND p.person_id NOT IN (SELECT person_id FROM enrollment.student_numbering_table)
+    `);
+
+    if (persons.length === 0) return res.json([]);
+
+    const personIds = persons.map(p => p.person_id);
+
+    // STEP 2: Get all applicant numbers for those person_ids (from ADMISSION DB)
+    const [applicantNumbers] = await db.query(`
+      SELECT applicant_number, person_id 
+      FROM applicant_numbering_table 
+      WHERE person_id IN (?)
+    `, [personIds]);
+
+    // Create a quick lookup map
+    const applicantMap = {};
+    for (let row of applicantNumbers) {
+      applicantMap[row.person_id] = row.applicant_number;
+    }
+
+    // STEP 3: Merge applicant_number into each person object
+    const merged = persons.map(person => ({
+      ...person,
+      applicant_number: applicantMap[person.person_id] || null
+    }));
+
+    res.json(merged);
+
+  } catch (err) {
+    console.error("❌ Error merging person + applicant ID:", err);
+    res.status(500).send("Server error");
+  }
+});
+
 http.listen(5000, () => {
   console.log("Server with Socket.IO running on port 5000");
 });

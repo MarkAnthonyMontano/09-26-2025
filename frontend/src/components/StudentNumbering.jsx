@@ -308,7 +308,7 @@ const filteredPersons = persons.filter((personData) => {
 
     const fetchPersons = async () => {
         try {
-            const res = await axios.get('http://localhost:5000/api/persons');
+            const res = await axios.get('http://localhost:5000/api/college/persons');
             setPersons(res.data);
         } catch (err) {
             console.error(err);

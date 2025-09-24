@@ -29,73 +29,37 @@ import { IconButton, InputAdornment } from "@mui/material";
 import PersonIcon from "@mui/icons-material/Person";
 import DescriptionIcon from "@mui/icons-material/Description";
 import SchoolIcon from "@mui/icons-material/School";
-import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import LocalHospitalIcon from "@mui/icons-material/LocalHospital";
 import HowToRegIcon from "@mui/icons-material/HowToReg";
 import ListAltIcon from "@mui/icons-material/ListAlt";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import {useNavigate } from "react-router-dom";
 import FactCheckIcon from '@mui/icons-material/FactCheck';
 
 const socket = io("http://localhost:5000");
 
-const StudentNumberingPerCollege = () => {
+const StudentNumbering = () => {
 
     const tabs = [
-        { label: "Applicant List", to: "/applicant_list", icon: <ListAltIcon /> },
-        { label: "Applicant Form", to: "/admin_dashboard1", icon: <PersonIcon /> },
-        { label: "Documents Submitted", to: "/student_requirements", icon: <DescriptionIcon /> },
-        { label: "Entrance Examination Scores", to: "/applicant_scoring", icon: <SchoolIcon /> },
-        { label: "Qualifying / Interview Examination Scores", to: "/qualifying_exam_scores", icon: <FactCheckIcon /> },
-        { label: "Medical Clearance", to: "/medical_clearance", icon: <LocalHospitalIcon /> },
-        { label: "Student Numbering", to: "/student_numbering", icon: <HowToRegIcon /> },
+    { label: "Applicant List", to: "/applicant_list", icon: <ListAltIcon /> },
+    { label: "Applicant Form", to: "/admin_dashboard1", icon: <PersonIcon /> },
+    { label: "Documents Submitted", to: "/student_requirements", icon: <DescriptionIcon /> },
+    { label: "Entrance Examination Scores", to: "/applicant_scoring", icon: <SchoolIcon /> },
+    { label: "Qualifying / Interview Examination Scores", to: "/qualifying_exam_scores", icon: <FactCheckIcon /> },
+    { label: "Medical Clearance", to: "/medical_clearance", icon: <LocalHospitalIcon /> },
+    { label: "Student Numbering", to: "/student_numbering", icon: <HowToRegIcon /> },
     ];
-
-    const location = useLocation();
     const navigate = useNavigate();
-
 
     const handleStepClick = (index, to) => {
         setActiveStep(index);
         navigate(to); // this will actually change the page
     };
 
-
-
     const [authOpen, setAuthOpen] = useState(true);   // open when page loads
     const [authPassword, setAuthPassword] = useState("");
     const [authError, setAuthError] = useState("");
     const [authPassed, setAuthPassed] = useState(false);
     const [showAuthPassword, setShowAuthPassword] = useState(false);
-
-    const [curriculumOptions, setCurriculumOptions] = useState([]);
-    useEffect(() => {
-        axios
-            .get(`http://localhost:5000/get_school_year/`)
-            .then((res) => setSchoolYears(res.data))
-            .catch((err) => console.error(err));
-    }, [])
-
-    useEffect(() => {
-        axios
-            .get(`http://localhost:5000/get_school_semester/`)
-            .then((res) => setSchoolSemester(res.data))
-            .catch((err) => console.error(err));
-    }, [])
-
-    useEffect(() => {
-
-        axios
-            .get(`http://localhost:5000/active_school_year`)
-            .then((res) => {
-                if (res.data.length > 0) {
-                    setSelectedSchoolYear(res.data[0].year_id);
-                    setSelectedSchoolSemester(res.data[0].semester_id);
-                }
-            })
-            .catch((err) => console.error(err));
-
-    }, []);
-
 
     const handleAuthSubmit = async () => {
         if (!authPassword) {
@@ -120,51 +84,24 @@ const StudentNumberingPerCollege = () => {
         }
     };
 
-    const [activeStep, setActiveStep] = useState(6);
-    const [clickedSteps, setClickedSteps] = useState(Array(tabs.length).fill(false));
-    const [explicitSelection, setExplicitSelection] = useState(false);
-
+    const [activeStep, setActiveStep] = useState(7);
     const [persons, setPersons] = useState([]);
     const [selectedPerson, setSelectedPerson] = useState(null);
     const [assignedNumber, setAssignedNumber] = useState('');
     const [error, setError] = useState('');
     const [snack, setSnack] = useState({ open: false, message: '', severity: 'info' });
 
+    const [searchQuery, setSearchQuery] = useState("");
     const [currentPage, setCurrentPage] = useState(1);
-
-    const [showPassword, setShowPassword] = useState(false);
 
     // 🔑 For modal
     const [openModal, setOpenModal] = useState(false);
     const [password, setPassword] = useState("");
 
-
-    const [itemsPerPage, setItemsPerPage] = useState(100);
-
-    const [searchQuery, setSearchQuery] = useState("");
-    const [searchError, setSearchError] = useState("");
-
-    useEffect(() => {
-        const delayDebounce = setTimeout(async () => {
-            if (searchQuery.trim() === "") return;
-
-            try {
-                const res = await axios.get("http://localhost:5000/api/search-person", {
-                    params: { query: searchQuery }
-                });
-
-                setPerson(res.data); // ❌ don't do this
-            } catch (err) {
-                setSearchError("Applicant not found");
-            }
-        }, 500);
-        return () => clearTimeout(delayDebounce);
-    }, [searchQuery]);
-    const startIndex = (currentPage - 1) * itemsPerPage;
-
-
-    const [sortBy, setSortBy] = useState("name");
-    const [sortOrder, setSortOrder] = useState("asc");
+    const itemsPerPage = 100; // 🔧 adjustable
+    const [userID, setUserID] = useState("");
+    const [adminData, setAdminData] = useState({ dprtmnt_id: "" });
+    const [curriculumOptions, setCurriculumOptions] = useState([]);
     const [selectedDepartmentFilter, setSelectedDepartmentFilter] = useState("");
     const [selectedProgramFilter, setSelectedProgramFilter] = useState("");
     const [department, setDepartment] = useState([]);
@@ -173,10 +110,75 @@ const StudentNumberingPerCollege = () => {
     const [semesters, setSchoolSemester] = useState([]);
     const [selectedSchoolYear, setSelectedSchoolYear] = useState("");
     const [selectedSchoolSemester, setSelectedSchoolSemester] = useState('');
-    const [selectedActiveSchoolYear, setSelectedActiveSchoolYear] = useState('');
-      const [user, setUser] = useState("");
+    const [sortBy, setSortBy] = useState("name");
+    const [sortOrder, setSortOrder] = useState("asc");
+
+    useEffect(()=>{
+        const storedID = localStorage.getItem("email");
+
+        if(!storedID) {
+            window.location.href = "/login";
+            return;
+        }
+
+        setUserID(storedID);
+    }, []);
     
-    const [adminData, setAdminData] = useState({ dprtmnt_id: "" });
+    useEffect(() => {
+        if (userID) {
+            const fetchPersonData = async () => {
+                try {
+                    const res = await axios.get(`http://localhost:5000/api/admin_data/${userID}`);
+                    setAdminData(res.data); // { dprtmnt_id: "..." }
+                } catch (err) {
+                    console.error("Error fetching admin data:", err);
+                }
+            };
+
+            fetchPersonData()
+        }
+        
+    }, [userID]);
+
+     useEffect(() => {
+        axios.get("http://localhost:5000/api/applied_program")
+            .then(res => {
+                setAllCurriculums(res.data);
+                setCurriculumOptions(res.data);
+            });
+    }, []);
+
+    useEffect(() => {
+        if (!adminData.dprtmnt_id) return;
+
+        const fetchDepartments = async () => {
+            try {
+                const response = await axios.get(`http://localhost:5000/api/departments/${adminData.dprtmnt_id}`); // ✅ Update if needed
+                setDepartment(response.data);
+            } catch (error) {
+                console.error("Error fetching departments:", error);
+            }
+        };
+
+        fetchDepartments();
+    }, [adminData.dprtmnt_id]);
+
+    useEffect(() => {
+        if (!adminData.dprtmnt_id) return;
+
+        const fetchCurriculums = async () => {
+            try {
+                const response = await axios.get(`http://localhost:5000/api/applied_program/${adminData.dprtmnt_id}`);
+                console.log("✅ curriculumOptions:", response.data);
+                setCurriculumOptions(response.data);
+                
+            } catch (error) {
+                console.error("Error fetching curriculum options:", error);
+            }
+        };
+
+        fetchCurriculums();
+    }, [adminData.dprtmnt_id]);
 
     useEffect(() => {
         axios
@@ -193,213 +195,96 @@ const StudentNumberingPerCollege = () => {
     }, [])
 
     useEffect(() => {
-
         axios
-            .get(`http://localhost:5000/active_school_year`)
-            .then((res) => {
-                if (res.data.length > 0) {
-                    setSelectedSchoolYear(res.data[0].year_id);
-                    setSelectedSchoolSemester(res.data[0].semester_id);
-                }
-            })
-            .catch((err) => console.error(err));
-
-    }, []);
-
-    const handleSchoolYearChange = (event) => {
-        setSelectedSchoolYear(event.target.value);
-    };
-
-    const handleSchoolSemesterChange = (event) => {
-        setSelectedSchoolSemester(event.target.value);
-    };
-
-    useEffect(() => {
-        if (!adminData.dprtmnt_id) return;
-        const fetchDepartments = async () => {
-            try {
-                const response = await axios.get(`http://localhost:5000/api/departments/${adminData.dprtmnt_id}`); // ✅ Update if needed
-                setDepartment(response.data);
-            } catch (error) {
-                console.error("Error fetching departments:", error);
+          .get(`http://localhost:5000/active_school_year`)
+          .then((res) => {
+            if (res.data.length > 0) {
+              setSelectedSchoolYear(res.data[0].year_id);
+              setSelectedSchoolSemester(res.data[0].semester_id);
             }
-        };
-        fetchDepartments();
-    }, [adminData.dprtmnt_id]);
-
-    useEffect(() => {
-        if (department.length > 0 && !selectedDepartmentFilter) {
-            const firstDept = department[0].dprtmnt_name;
-            setSelectedDepartmentFilter(firstDept);
-            handleDepartmentChange(firstDept); // if you also want to trigger it
-        }
-    }, [department, selectedDepartmentFilter]);
-
-
-
-
-
-    const filteredPersons = persons.filter((personData) => {
-        const query = searchQuery.toLowerCase();
-        const fullName = `${personData.first_name ?? ""} ${personData.middle_name ?? ""} ${personData.last_name ?? ""}`.toLowerCase();
-
-        const matchesApplicantID = personData.applicant_number?.toString().toLowerCase().includes(query);
-        const matchesName = fullName.includes(query);
-        const matchesEmail = personData.emailAddress?.toLowerCase().includes(query);
-
-        const programInfo = allCurriculums.find(
-            (opt) => opt.curriculum_id?.toString() === personData.program?.toString()
-        );
-
-        const matchesDepartment =
-            selectedDepartmentFilter === "" || programInfo?.dprtmnt_name === selectedDepartmentFilter;
-
-        const matchesProgramFilter =
-            selectedProgramFilter === "" || programInfo?.program_code === selectedProgramFilter;
-
-        const matchesSemester =
-            selectedSchoolSemester === "" ||
-            String(personData.middle_code) === String(selectedSchoolSemester);
-
-
-
-        const applicantAppliedYear = new Date(personData.created_at).getFullYear();
-        const schoolYear = schoolYears.find((sy) => sy.year_id === selectedSchoolYear);
-
-        const matchesSchoolYear =
-            !selectedSchoolYear ||
-            !schoolYear ||
-            String(applicantAppliedYear) === String(schoolYear.current_year);
-
-
-        return (
-            (matchesApplicantID || matchesName || matchesEmail) &&
-            matchesDepartment &&
-            matchesProgramFilter &&
-            matchesSchoolYear &&
-            matchesSemester
-        );
-    });
-
-    const sortedPersons = [...filteredPersons].sort((a, b) => {
-        if (sortBy === "name") {
-            // ✅ sort by last name first, then first + middle
-            const nameA = `${a.last_name ?? ""} ${a.first_name ?? ""} ${a.middle_name ?? ""}`.toLowerCase();
-            const nameB = `${b.last_name ?? ""} ${b.first_name ?? ""} ${b.middle_name ?? ""}`.toLowerCase();
-            return sortOrder === "asc" ? nameA.localeCompare(nameB) : nameB.localeCompare(nameA);
-        }
-
-        if (sortBy === "id") {
-            const idA = a.applicant_number ?? "";
-            const idB = b.applicant_number ?? "";
-            return sortOrder === "asc" ? idA - idB : idB - idA;
-        }
-
-        if (sortBy === "email") {
-            const emailA = a.emailAddress?.toLowerCase() ?? "";
-            const emailB = b.emailAddress?.toLowerCase() ?? "";
-            return sortOrder === "asc" ? emailA.localeCompare(emailB) : emailB.localeCompare(emailA);
-        }
-
-        return 0;
-    });
-
-    // ✅ Step 3: Pagination (use sortedPersons instead of filteredPersons)
-    const totalPages = Math.ceil(sortedPersons.length / itemsPerPage);
-    const indexOfLastItem = currentPage * itemsPerPage;
-    const indexOfFirstItem = indexOfLastItem - itemsPerPage;
-    const currentPersons = sortedPersons.slice(indexOfFirstItem, indexOfLastItem);
-
-
-    useEffect(() => {
-        const fetchDepartments = async () => {
-            try {
-                const response = await axios.get("http://localhost:5000/api/departments"); // ✅ Update if needed
-                setDepartment(response.data);
-            } catch (error) {
-                console.error("Error fetching departments:", error);
-            }
-        };
-
-        fetchDepartments();
+          })
+          .catch((err) => console.error(err));
+    
     }, []);
-
-
-
-
-
-
-    const maxButtonsToShow = 5;
-    let startPage = Math.max(1, currentPage - Math.floor(maxButtonsToShow / 2));
-    let endPage = Math.min(totalPages, startPage + maxButtonsToShow - 1);
-
-    if (endPage - startPage < maxButtonsToShow - 1) {
-        startPage = Math.max(1, endPage - maxButtonsToShow + 1);
-    }
-
-    const visiblePages = [];
-    for (let i = startPage; i <= endPage; i++) {
-        visiblePages.push(i);
-    }
-
-    useEffect(() => {
-        if (currentPage > totalPages) {
-            setCurrentPage(totalPages || 1);
-        }
-    }, [filteredPersons.length, totalPages]);
-
-
-    useEffect(() => {
-        fetchPersons();
-    }, []);
-
-    const fetchApplicants = async () => {
-        try {
-            const res = await axios.get("http://localhost:5000/api/applicants-with-number", {
-                params: { department_id: adminData.dprtmnt_id }
-            });
-
-            // ignore rows that have already been emailed (action === 1)
-            const data = Array.isArray(res.data) ? res.data : [];
-            const filtered = data.filter(p => Number(p.action) !== 1); // keep only action != 1
-            const withAssignedFlag = filtered.map(p => ({ ...p, assigned: false }));
-            setPersons(withAssignedFlag);
-        } catch (err) {
-            console.error("Error fetching applicants:", err);
-            setPersons([]);
-        }
-    };
-
-    useEffect(() => {
-        fetchApplicants();
-    }, [adminData.dprtmnt_id]);
-
-
-
-    const fetchPersonData = async () => {
-        try {
-            const res = await axios.get(`http://localhost:5000/api/admin_data/${user}`);
-            setAdminData(res.data); // { dprtmnt_id: "..." }
-        } catch (err) {
-            console.error("Error fetching admin data:", err);
-        }
-    };
-
-    useEffect(() => {
-        if (user) {
-            fetchPersonData();
-        }
-    }, [user]);
-
 
     const fetchPersons = async () => {
         try {
-            const res = await axios.get('http://localhost:5000/api/persons');
+            const res = await axios.get('http://localhost:5000/api/college/persons');
             setPersons(res.data);
         } catch (err) {
             console.error(err);
         }
     };
+
+    useEffect(() => {
+        fetchPersons();
+    }, []);          
+    
+    const filteredPersons = persons
+        .filter((personData) => {
+            // ✅ Build searchable text (name, email, applicant number)
+            const fullText = `${personData.first_name} ${personData.middle_name} ${personData.last_name} ${personData.emailAddress ?? ''} ${personData.applicant_number ?? ''}`.toLowerCase();
+
+            // ✅ Search filter
+            const matchesSearch = fullText.includes(searchQuery.toLowerCase());
+
+            // ✅ Program / Department filtering
+            const programInfo = allCurriculums.find(
+                (opt) => opt.curriculum_id?.toString() === personData.program?.toString()
+            );
+
+            const matchesProgram =
+                selectedProgramFilter === "" ||
+                programInfo?.program_code === selectedProgramFilter;
+
+            const matchesDepartment =
+                selectedDepartmentFilter === "" ||
+                programInfo?.dprtmnt_name === selectedDepartmentFilter;
+
+            // ✅ School Year filtering
+            const applicantAppliedYear = new Date(personData.created_at).getFullYear();
+            const schoolYear = schoolYears.find((sy) => sy.year_id === selectedSchoolYear);
+
+            const matchesSchoolYear =
+                selectedSchoolYear === "" ||
+                (schoolYear && String(applicantAppliedYear) === String(schoolYear.current_year));
+
+            // ✅ Semester filtering
+            const matchesSemester =
+                selectedSchoolSemester === "" ||
+                String(personData.middle_code) === String(selectedSchoolSemester);
+
+            return (
+                matchesSearch &&
+                matchesDepartment &&
+                matchesProgram &&
+                matchesSchoolYear &&
+                matchesSemester
+            );
+        })
+        .sort((a, b) => {
+            let fieldA, fieldB;
+            if (sortBy === "name") {
+                fieldA = `${a.last_name} ${a.first_name} ${a.middle_name || ''}`.toLowerCase();
+                fieldB = `${b.last_name} ${b.first_name} ${b.middle_name || ''}`.toLowerCase();
+            } else if (sortBy === "id") {
+                fieldA = a.applicant_number || "";
+                fieldB = b.applicant_number || "";
+            } else if (sortBy === "email") {
+                fieldA = a.emailAddress?.toLowerCase() || "";
+                fieldB = b.emailAddress?.toLowerCase() || "";
+            } else {
+                return 0;
+            }
+            if (fieldA < fieldB) return sortOrder === "asc" ? -1 : 1;
+            if (fieldA > fieldB) return sortOrder === "asc" ? 1 : -1;
+            return 0;
+        });
+
+    // ✅ Pagination logic
+    const totalPages = Math.ceil(filteredPersons.length / itemsPerPage) || 1;
+    const startIndex = (currentPage - 1) * itemsPerPage;
+    const currentPersons = filteredPersons.slice(startIndex, startIndex + itemsPerPage);
 
     const handlePersonClick = (person) => {
         setSelectedPerson(person);
@@ -449,12 +334,26 @@ const StudentNumberingPerCollege = () => {
         }
     };
 
-
-
     const handleSnackClose = (_, reason) => {
         if (reason === 'clickaway') return;
         setSnack(prev => ({ ...prev, open: false }));
     };
+
+    const handleSchoolYearChange = (event) => {
+        setSelectedSchoolYear(event.target.value);
+    };
+
+    const handleSchoolSemesterChange = (event) => {
+        setSelectedSchoolSemester(event.target.value);
+    };
+
+    useEffect(() => {
+        if (department.length > 0 && !selectedDepartmentFilter) {
+            const firstDept = department[0].dprtmnt_name;
+            setSelectedDepartmentFilter(firstDept);
+            handleDepartmentChange(firstDept); // if you also want to trigger it
+        }
+    }, [department, selectedDepartmentFilter]);
 
     const handleDepartmentChange = (selectedDept) => {
         setSelectedDepartmentFilter(selectedDept);
@@ -467,6 +366,24 @@ const StudentNumberingPerCollege = () => {
         }
         setSelectedProgramFilter("");
     };
+
+    // // 🔒 Disable right-click
+    // document.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    // // 🔒 Block DevTools shortcuts + Ctrl+P silently
+    // document.addEventListener('keydown', (e) => {
+    //     const isBlockedKey =
+    //         e.key === 'F12' || // DevTools
+    //         e.key === 'F11' || // Fullscreen
+    //         (e.ctrlKey && e.shiftKey && (e.key.toLowerCase() === 'i' || e.key.toLowerCase() === 'j')) || // Ctrl+Shift+I/J
+    //         (e.ctrlKey && e.key.toLowerCase() === 'u') || // Ctrl+U (View Source)
+    //         (e.ctrlKey && e.key.toLowerCase() === 'p');   // Ctrl+P (Print)
+
+    //     if (isBlockedKey) {
+    //         e.preventDefault();
+    //         e.stopPropagation();
+    //     }
+    // });
 
 
     if (!authPassed) {
@@ -718,6 +635,7 @@ const StudentNumberingPerCollege = () => {
                                     }}
                                     displayEmpty
                                 >
+                                    <MenuItem value="">All Departments</MenuItem>
                                     {department.map((dep) => (
                                         <MenuItem key={dep.dprtmnt_id} value={dep.dprtmnt_name}>
                                             {dep.dprtmnt_name} ({dep.dprtmnt_code})
@@ -1020,4 +938,4 @@ const StudentNumberingPerCollege = () => {
     );
 };
 
-export default StudentNumberingPerCollege;
+export default StudentNumbering;
