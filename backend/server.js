@@ -9854,6 +9854,8 @@ app.post("/api/announcements/upload", announcementUpload.single("file"), async (
   }
 });
 
+
+
 app.get("/api/college/persons", async (req, res) => {
   try {
     // STEP 1: Get all eligible persons (from ENROLLMENT DB)
@@ -9897,6 +9899,7 @@ app.get("/api/college/persons", async (req, res) => {
     res.status(500).send("Server error");
   }
 });
+
 
 http.listen(5000, () => {
   console.log("Server with Socket.IO running on port 5000");

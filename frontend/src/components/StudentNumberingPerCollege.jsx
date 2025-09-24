@@ -443,7 +443,7 @@ const StudentNumbering = () => {
         <Box sx={{ height: 'calc(100vh - 150px)', overflowY: 'auto', pr: 1, p: 2 }}>
             <Box display="flex" justifyContent="space-between" alignItems="center" mb={2}>
                 <Typography variant="h4" fontWeight="bold" color="maroon">
-                    ASSIGN STUDENT NUMBER
+                    ASSIGN STUDENT NUMBER FOR COLLEGES
                 </Typography>
 
                 <TextField
