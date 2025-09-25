@@ -1,6 +1,6 @@
-import React, { useState, useEffect, } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import axios from "axios";
-import { Button, Box, Container, Typography, Checkbox, Card, FormControl, Alert, Snackbar, FormControlLabel, FormHelperText } from "@mui/material";
+import { Button, Box, Container, Typography, Checkbox, Card, FormControl, Alert, Snackbar, FormControlLabel, FormHelperText, Modal } from "@mui/material";
 import { Link } from "react-router-dom";
 import PersonIcon from "@mui/icons-material/Person";
 import FamilyRestroomIcon from "@mui/icons-material/FamilyRestroom";
@@ -13,6 +13,7 @@ import ErrorIcon from '@mui/icons-material/Error';
 import { useNavigate } from 'react-router-dom';
 import { motion } from "framer-motion";
 import PictureAsPdfIcon from "@mui/icons-material/PictureAsPdf";
+import ExamPermit from "../components/ExamPermit";
 
 const Dashboard5 = (props) => {
   const navigate = useNavigate();
@@ -154,6 +155,80 @@ const Dashboard5 = (props) => {
   };
 
 
+  const divToPrintRef = useRef();
+  const [showPrintView, setShowPrintView] = useState(false);
+
+  const printDiv = () => {
+    const divToPrint = divToPrintRef.current;
+    if (divToPrint) {
+      const newWin = window.open("", "Print-Window");
+      newWin.document.open();
+      newWin.document.write(`
+        <html>
+          <head>
+            <title>Examination Permit</title>
+            <style>
+              @page { size: A4; margin: 0; }
+              body {
+                margin: 0;
+                padding: 0;
+                display: flex;
+                margin-left: "
+                justify-content: center;
+                align-items: center;
+                min-height: 100vh;
+              }
+              .print-container {
+                width: 8.5in;
+                min-height: 11in;
+                margin: auto;
+                background: white;
+              }
+              * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            </style>
+          </head>
+          <body onload="window.print(); setTimeout(() => window.close(), 100);">
+            <div class="print-container">${divToPrint.innerHTML}</div>
+          </body>
+        </html>
+      `);
+      newWin.document.close();
+    }
+  };
+
+
+  const [examPermitError, setExamPermitError] = useState("");
+  const [examPermitModalOpen, setExamPermitModalOpen] = useState(false);
+
+  const handleCloseExamPermitModal = () => {
+    setExamPermitModalOpen(false);
+    setExamPermitError("");
+  };
+
+  const handleExamPermitClick = async () => {
+    try {
+      const res = await axios.get("http://localhost:5000/api/verified-exam-applicants");
+      const verified = res.data.some(a => a.person_id === parseInt(userID));
+
+      if (!verified) {
+        setExamPermitError("❌ You cannot print the Exam Permit until all required documents are verified.");
+        setExamPermitModalOpen(true);
+        return;
+      }
+
+      // ✅ Render permit and print
+      setShowPrintView(true);
+      setTimeout(() => {
+        printDiv();
+        setShowPrintView(false);
+      }, 500);
+    } catch (err) {
+      console.error("Error verifying exam permit eligibility:", err);
+      setExamPermitError("⚠️ Unable to check document verification status right now.");
+      setExamPermitModalOpen(true);
+    }
+  };
+
 
   const links = [
     { to: "/ecat_application_form", label: "ECAT Application Form" },
@@ -161,27 +236,21 @@ const Dashboard5 = (props) => {
     { to: "/personal_data_form", label: "Personal Data Form" },
     { to: "/office_of_the_registrar", label: "Application For EARIST College Admission" },
     { to: "/admission_services", label: "Application/Student Satisfactory Survey" },
-    { to: "/admission_services", label: "Examination Permit" },
+    { label: "Examination Permit", onClick: handleExamPermitClick }, // ✅
   ];
 
+  const [canPrintPermit, setCanPrintPermit] = useState(false);
 
- // 🔒 Disable right-click
-  document.addEventListener('contextmenu', (e) => e.preventDefault());
+  useEffect(() => {
+    if (!userID) return;
+    axios.get("http://localhost:5000/api/verified-exam-applicants")
+      .then(res => {
+        const verified = res.data.some(a => a.person_id === parseInt(userID));
+        setCanPrintPermit(verified);
+      });
+  }, [userID]);
 
-  // 🔒 Block DevTools shortcuts + Ctrl+P silently
-  document.addEventListener('keydown', (e) => {
-    const isBlockedKey =
-      e.key === 'F12' || // DevTools
-      e.key === 'F11' || // Fullscreen
-      (e.ctrlKey && e.shiftKey && (e.key.toLowerCase() === 'i' || e.key.toLowerCase() === 'j')) || // Ctrl+Shift+I/J
-      (e.ctrlKey && e.key.toLowerCase() === 'u') || // Ctrl+U (View Source)
-      (e.ctrlKey && e.key.toLowerCase() === 'p');   // Ctrl+P (Print)
 
-    if (isBlockedKey) {
-      e.preventDefault();
-      e.stopPropagation();
-    }
-  });
 
 
 
@@ -191,6 +260,11 @@ const Dashboard5 = (props) => {
   // dot not alter
   return (
     <Box sx={{ height: 'calc(100vh - 140px)', overflowY: 'auto', paddingRight: 1, backgroundColor: 'transparent' }}>
+      {showPrintView && (
+        <div ref={divToPrintRef} style={{ display: "block" }}>
+          <ExamPermit />
+        </div>
+      )}
 
 
       <Box
@@ -247,6 +321,7 @@ const Dashboard5 = (props) => {
         </Box>
       </Box>
 
+      {/* Cards Section */}
       <Box
         sx={{
           display: "flex",
@@ -254,14 +329,13 @@ const Dashboard5 = (props) => {
           gap: 2,
           mt: 2,
           pb: 1,
-
           justifyContent: "center", // Centers all cards horizontally
         }}
       >
         {links.map((lnk, i) => (
           <motion.div
             key={i}
-            style={{ flex: "0 0 calc(30% - 16px)" }} // fixed width for consistent centering
+            style={{ flex: "0 0 calc(30% - 16px)" }}
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: i * 0.1, duration: 0.4 }}
@@ -270,26 +344,31 @@ const Dashboard5 = (props) => {
               sx={{
                 minHeight: 60,
                 borderRadius: 2,
-
                 border: "2px solid #6D2323",
                 backgroundColor: "#fff",
                 display: "flex",
                 flexDirection: "row",
                 alignItems: "center",
-                justifyContent: "center", // Centers content inside each card
+                justifyContent: "center",
                 textAlign: "center",
                 p: 1.5,
+                cursor: "pointer",
                 "&:hover": {
                   transform: "scale(1.05)",
                   transition: "0.3s ease-in-out",
                 },
               }}
+              onClick={() => {
+                if (lnk.onClick) {
+                  lnk.onClick();       // ✅ run handler for Examination Permit
+                } else if (lnk.to) {
+                  navigate(lnk.to);    // ✅ navigate if it has a `to`
+                }
+              }}
             >
               <PictureAsPdfIcon sx={{ fontSize: 35, color: "#6D2323", mr: 1.5 }} />
-              <Link
-                to={lnk.to}
-                style={{
-                  textDecoration: "none",
+              <Typography
+                sx={{
                   color: "#6D2323",
                   fontFamily: "Arial",
                   fontWeight: "bold",
@@ -297,7 +376,7 @@ const Dashboard5 = (props) => {
                 }}
               >
                 {lnk.label}
-              </Link>
+              </Typography>
             </Card>
           </motion.div>
         ))}
@@ -427,6 +506,46 @@ const Dashboard5 = (props) => {
                 <FormHelperText>This field is required.</FormHelperText>
               )}
             </FormControl>
+
+            <Modal
+              open={examPermitModalOpen}
+              onClose={handleCloseExamPermitModal}
+              aria-labelledby="exam-permit-error-title"
+              aria-describedby="exam-permit-error-description"
+            >
+              <Box
+                sx={{
+                  position: "absolute",
+                  top: "50%",
+                  left: "50%",
+                  transform: "translate(-50%, -50%)",
+                  width: 400,
+                  bgcolor: "background.paper",
+                  border: "2px solid #6D2323",
+                  boxShadow: 24,
+                  p: 4,
+                  borderRadius: 2,
+                  textAlign: "center",
+                }}
+              >
+                <ErrorIcon sx={{ color: "#6D2323", fontSize: 50, mb: 2 }} />
+                <Typography id="exam-permit-error-title" variant="h6" component="h2" color="maroon">
+                  Exam Permit Notice
+                </Typography>
+                <Typography id="exam-permit-error-description" sx={{ mt: 2 }}>
+                  {examPermitError}
+                </Typography>
+                <Button
+                  onClick={handleCloseExamPermitModal}
+                  variant="contained"
+                  sx={{ mt: 3, backgroundColor: "#6D2323", "&:hover": { backgroundColor: "#8B0000" } }}
+                >
+                  Close
+                </Button>
+              </Box>
+            </Modal>
+
+
 
 
             <Box display="flex" justifyContent="space-between" mt={4}>

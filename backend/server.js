@@ -848,42 +848,42 @@ app.put("/uploads/remarks/:id", async (req, res) => {
     res.status(500).json({ message: "Server error" });
   }
 });
-
-
-
-// ✅ Manual override registrar_status by person_id
+// ✅ Update registrar_status and remarks for ALL docs of the applicant
 app.put("/api/registrar-status/:person_id", async (req, res) => {
   const { person_id } = req.params;
   const { registrar_status } = req.body;
 
-  // allow 0,1,2 depending on your workflow (0 = unsubmitted, 1 = submitted, 2 = returned/not accepted)
   const allowed = [0, 1, 2];
   if (!allowed.includes(Number(registrar_status))) {
-    return res.status(400).json({ error: "registrar_status must be one of 0, 1, or 2" });
+    return res.status(400).json({ error: "registrar_status must be 0, 1, or 2" });
   }
 
   try {
-    // get latest upload_id for this person
-    const [[maxRow]] = await db.query(
-      "SELECT MAX(upload_id) AS maxid FROM admission.requirement_uploads WHERE person_id = ?",
-      [person_id]
-    );
-
-    const latestUploadId = maxRow?.maxid;
-    if (!latestUploadId) {
-      return res.status(404).json({ error: "No uploads found for this person" });
+    if (Number(registrar_status) === 1) {
+      // ✅ Registrar Submitted → mark ALL applicant docs as submitted
+      await db.query(
+        `UPDATE admission.requirement_uploads
+         SET registrar_status = 1,
+             submitted_documents = 1,
+             remarks = 1,
+             missing_documents = '[]'
+         WHERE person_id = ?`,
+        [person_id]
+      );
+    } else {
+      // ❌ Registrar Unsubmitted → reset ALL applicant docs
+      await db.query(
+        `UPDATE admission.requirement_uploads
+         SET registrar_status = 0,
+             submitted_documents = 0,
+             remarks = 0,
+             missing_documents = NULL
+         WHERE person_id = ?`,
+        [person_id]
+      );
     }
 
-    const [result] = await db.query(
-      "UPDATE admission.requirement_uploads SET registrar_status = ? WHERE upload_id = ?",
-      [registrar_status, latestUploadId]
-    );
-
-    if (result.affectedRows === 0) {
-      return res.status(404).json({ error: "Failed to update registrar status" });
-    }
-
-    res.json({ message: "✅ Registrar status updated", registrar_status });
+    res.json({ message: "✅ Registrar status updated for all docs", registrar_status });
   } catch (err) {
     console.error("❌ Error updating registrar status:", err);
     res.status(500).json({ error: "Failed to update registrar status" });
@@ -891,50 +891,75 @@ app.put("/api/registrar-status/:person_id", async (req, res) => {
 });
 
 
-
-// ✅ Update submitted_documents by upload_id
+// ✅ Update submitted_documents by upload_id (but apply to ALL docs of that applicant)
 app.put("/api/submitted-documents/:upload_id", async (req, res) => {
   const { upload_id } = req.params;
+  const { submitted_documents } = req.body;
 
   try {
-    // Find which person_id this upload belongs to
+    // Find person_id first
     const [[row]] = await db.query(
       "SELECT person_id FROM admission.requirement_uploads WHERE upload_id = ?",
       [upload_id]
     );
-
-    if (!row) {
-      return res.status(404).json({ error: "Upload not found" });
-    }
+    if (!row) return res.status(404).json({ error: "Upload not found" });
 
     const person_id = row.person_id;
 
-    // Check if any of their uploads are already marked submitted
-    const [[anySubmitted]] = await db.query(
-      "SELECT COUNT(*) AS c FROM admission.requirement_uploads WHERE person_id = ? AND submitted_documents = 1",
+    if (submitted_documents === 1) {
+      // ✅ Mark ALL docs as submitted
+      await db.query(
+        `UPDATE admission.requirement_uploads
+         SET submitted_documents = 1,
+             registrar_status = 1,
+             remarks = 1,
+             missing_documents = '[]'
+         WHERE person_id = ?`,
+        [person_id]
+      );
+    } else {
+      // 🔄 If unchecked → reset ALL docs
+      await db.query(
+        `UPDATE admission.requirement_uploads
+         SET submitted_documents = 0,
+             registrar_status = 0,
+             remarks = 0,
+             missing_documents = NULL
+         WHERE person_id = ?`,
+        [person_id]
+      );
+    }
+
+    // Recalculate completion state
+    const [[countRow]] = await db.query(
+      `SELECT COUNT(DISTINCT requirements_id) AS submitted_count
+       FROM admission.requirement_uploads
+       WHERE person_id = ? AND submitted_documents = 1`,
       [person_id]
     );
 
-    // Toggle logic: if any are submitted, unsubmit all; if none, submit all
-    const newValue = anySubmitted.c > 0 ? 0 : 1;
-
-    await db.query(
-      `UPDATE admission.requirement_uploads
-       SET submitted_documents = ?, registrar_status = ?
+    const [[totalRow]] = await db.query(
+      `SELECT COUNT(DISTINCT requirements_id) AS total_required
+       FROM admission.requirement_uploads
        WHERE person_id = ?`,
-      [newValue, newValue, person_id]
+      [person_id]
     );
 
     res.json({
-      message: "✅ Submitted Original Documents updated for all uploads",
-      submitted_documents: newValue,
-      registrar_status: newValue
+      message: submitted_documents === 1
+        ? "✅ All documents marked as submitted (remarks = 1)"
+        : "↩️ All documents reverted to Missing Docs (remarks = 0)",
+      allCompleted: countRow.submitted_count === totalRow.total_required
     });
+
   } catch (err) {
     console.error("❌ Error updating submitted documents:", err);
     res.status(500).json({ error: "Failed to update submitted documents" });
   }
 });
+
+
+
 
 
 
@@ -1555,6 +1580,7 @@ app.get("/exam_schedules_with_count", async (req, res) => {
 });
 
 // 📌 Import Excel to person_status_table
+// 📌 Import Excel to person_status_table + log notifications
 app.post("/api/qualifying_exam/import", async (req, res) => {
   try {
     const rows = Array.isArray(req.body) ? req.body : [];
@@ -1572,11 +1598,9 @@ app.post("/api/qualifying_exam/import", async (req, res) => {
     matches.forEach(m => { applicantMap[m.applicant_number] = m.person_id; });
 
     const values = [];
-    let skippedCount = 0;
-
     for (const row of rows) {
       const personId = applicantMap[row.applicant_number];
-      if (!personId) { skippedCount++; continue; }
+      if (!personId) continue;
 
       const qExam = Number(row.qualifying_exam_score) || 0;
       const qInterview = Number(row.qualifying_interview_score) || 0;
@@ -1587,7 +1611,7 @@ app.post("/api/qualifying_exam/import", async (req, res) => {
 
     if (!values.length) return res.status(400).json({ success: false, error: "No valid data to import" });
 
-    // ✅ Bulk insert with ON DUPLICATE KEY UPDATE
+    // ✅ Bulk insert
     await db.query(
       `INSERT INTO person_status_table (person_id, qualifying_result, interview_result, exam_result)
        VALUES ?
@@ -1597,6 +1621,33 @@ app.post("/api/qualifying_exam/import", async (req, res) => {
          exam_result = VALUES(exam_result)`,
       [values]
     );
+
+    // 🔎 Get registrar info
+    const [profRows] = await db3.query(
+      "SELECT lname, fname, mname, email FROM prof_table WHERE role = 'registrar' LIMIT 1"
+    );
+    const registrar = profRows[0];
+    const registrarEmail = registrar?.email || "registrar@earist.edu.ph";
+    const registrarFullName = registrar
+      ? `${registrar.lname}, ${registrar.fname} ${registrar.mname || ""}`.trim()
+      : "Registrar";
+
+    // ✅ Log notification
+    const message = `📊 Bulk Qualifying/Interview Exam Scores uploaded by Registrar (${registrarFullName} - ${registrarEmail})`;
+    await db.query(
+      "INSERT INTO notifications (type, message, applicant_number, actor_email, actor_name) VALUES (?, ?, ?, ?, ?)",
+      ["upload", message, null, registrarEmail, registrarFullName]
+    );
+
+    // ✅ Emit socket
+    io.emit("notification", {
+      type: "upload",
+      message,
+      applicant_number: null,
+      actor_email: registrarEmail,
+      actor_name: registrarFullName,
+      timestamp: new Date().toISOString(),
+    });
 
     res.json({ success: true, message: `Excel imported successfully!` });
   } catch (err) {
@@ -3945,25 +3996,31 @@ WHERE proctor LIKE ?
     }
   });
 
-
+  // 🔹 Save exam scores for a single applicant
   // 🔹 Save exam scores for a single applicant
   app.post("/exam/save", async (req, res) => {
     try {
-      const { applicant_number, english, science, filipino, math, abstract, final_rating, user } = req.body;
+      const { applicant_number, english, science, filipino, math, abstract, final_rating, user_person_id } = req.body;
+      // NOTE: frontend should now send `user_person_id = localStorage.getItem("person_id")`
 
-      // 1️⃣ Find person_id from applicant_number
+      // 1️⃣ Find person_id of applicant
       const [rows] = await db.query(
         "SELECT person_id FROM applicant_numbering_table WHERE applicant_number = ?",
         [applicant_number]
       );
-
       if (rows.length === 0) {
         return res.status(400).json({ error: "Applicant number not found" });
       }
-
       const personId = rows[0].person_id;
 
-      // 2️⃣ Insert or update the admission_exam row
+      // 2️⃣ Fetch old exam data
+      const [oldRows] = await db.query(
+        "SELECT English, Science, Filipino, Math, Abstract FROM admission_exam WHERE person_id = ?",
+        [personId]
+      );
+      const oldData = oldRows[0] || null;
+
+      // 3️⃣ Insert or update scores
       await db.query(
         `INSERT INTO admission_exam 
         (person_id, English, Science, Filipino, Math, Abstract, final_rating, user, date_created)
@@ -3977,8 +4034,63 @@ WHERE proctor LIKE ?
          final_rating = VALUES(final_rating),
          user = VALUES(user),
          date_created = VALUES(date_created)`,
-        [personId, english, science, filipino, math, abstract, final_rating, user]
+        [personId, english, science, filipino, math, abstract, final_rating, user_person_id]
       );
+
+      // 4️⃣ Get actor info using person_id from user_accounts
+      let actorEmail = "system@earist.edu.ph";
+      let actorFullName = "System";
+
+      if (user_person_id) {
+        const [actorRows] = await db3.query(
+          "SELECT email, role FROM user_accounts WHERE person_id = ? LIMIT 1",
+          [user_person_id]
+        );
+
+        if (actorRows.length > 0) {
+          const actor = actorRows[0];
+          actorEmail = actor.email;
+          actorFullName = actor.role ? actor.role.toUpperCase() : actor.email;
+        }
+      }
+
+      // 5️⃣ Check changes if updating existing record
+      if (oldData) {
+        const changes = [];
+        if (oldData.English != english) changes.push("English");
+        if (oldData.Science != science) changes.push("Science");
+        if (oldData.Filipino != filipino) changes.push("Filipino");
+        if (oldData.Math != math) changes.push("Math");
+        if (oldData.Abstract != abstract) changes.push("Abstract");
+
+        if (changes.length > 0) {
+          const message = `📝 Entrance Exam updated (${changes.join(", ")}) for Applicant #${applicant_number}`;
+
+          // 🔒 Prevent duplicate notifications for the same applicant within 1 second
+          await db.query(
+            `INSERT INTO notifications (type, message, applicant_number, actor_email, actor_name, timestamp)
+           SELECT ?, ?, ?, ?, ?, NOW()
+           FROM DUAL
+           WHERE NOT EXISTS (
+             SELECT 1 FROM notifications
+             WHERE applicant_number = ?
+               AND message = ?
+               AND timestamp >= NOW() - INTERVAL 1 SECOND
+           )`,
+            ["update", message, applicant_number, actorEmail, actorFullName, applicant_number, message]
+          );
+
+          // 🔔 Emit via socket
+          io.emit("notification", {
+            type: "update",
+            message,
+            applicant_number,
+            actor_email: actorEmail,
+            actor_name: actorFullName,
+            timestamp: new Date().toISOString(),
+          });
+        }
+      }
 
       res.json({ success: true, message: "Exam data saved!" });
     } catch (err) {
@@ -3987,9 +4099,70 @@ WHERE proctor LIKE ?
     }
   });
 
-  // 🔹 Import exam scores from Excel (using Applicant ID)
-  // ✅ Assuming you have req.user from login/session
-  // ✅ Fast bulk import for exam scores (fixed column count)
+  // ======================= EMAIL NOTIFICATION LOGGER =======================
+app.post("/api/log-email", async (req, res) => {
+  try {
+    const { applicant_number, user_person_id, subject, customMessage } = req.body;
+
+    if (!applicant_number) {
+      return res.status(400).json({ error: "Applicant number is required" });
+    }
+
+    // 1️⃣ Get applicant’s person_id
+    const personId = await getPersonIdByApplicantNumber(applicant_number);
+    if (!personId) {
+      return res.status(404).json({ error: "Applicant not found" });
+    }
+
+    // 2️⃣ Get actor info (email + role) from user_accounts in db3
+    let actorEmail = "system@earist.edu.ph";
+    let actorFullName = "System";
+
+    if (user_person_id) {
+      const [actorRows] = await db3.query(
+        "SELECT email, role FROM user_accounts WHERE person_id = ? LIMIT 1",
+        [user_person_id]
+      );
+
+      if (actorRows.length > 0) {
+        const actor = actorRows[0];
+        actorEmail = actor.email;
+        actorFullName = actor.role ? actor.role.toUpperCase() : actor.email;
+      }
+    }
+
+    // 3️⃣ Build message
+    const message =
+      customMessage ||
+      `📧 ${subject || "Email"} sent for Applicant #${applicant_number}`;
+
+    // 4️⃣ Insert into notifications
+    await db.query(
+      `INSERT INTO notifications (type, message, applicant_number, actor_email, actor_name, timestamp)
+       VALUES (?, ?, ?, ?, ?, NOW())`,
+      ["email", message, applicant_number, actorEmail, actorFullName]
+    );
+
+    // 5️⃣ Emit via socket
+    io.emit("notification", {
+      type: "email",
+      message,
+      applicant_number,
+      actor_email: actorEmail,
+      actor_name: actorFullName,
+      timestamp: new Date().toISOString(),
+    });
+
+    res.json({ success: true, message: "Email notification logged" });
+  } catch (err) {
+    console.error("❌ Email log error:", err);
+    res.status(500).json({ error: "Failed to log email notification" });
+  }
+});
+
+
+
+  // 🔹 Bulk Excel Import Exam Scores
   app.post("/api/exam/import", upload.single("file"), async (req, res) => {
     try {
       if (!req.file) {
@@ -4001,10 +4174,9 @@ WHERE proctor LIKE ?
       const sheet = workbook.Sheets[sheetName];
       const rows = XLSX.utils.sheet_to_json(sheet);
 
-      // 🔑 Hardcode for now, later get from req.user
-      const loggedInUserId = 1;
+      const loggedInUserId = 1; // 🔑 Should come from session
 
-      // 1️⃣ Collect all applicant numbers
+      // 1️⃣ Collect applicant numbers
       const applicantNumbers = rows
         .map(r => r["Applicant ID"] || r["applicant_number"])
         .filter(n => n);
@@ -4013,7 +4185,7 @@ WHERE proctor LIKE ?
         return res.status(400).json({ error: "No valid applicant numbers" });
       }
 
-      // 2️⃣ Get all person_id mappings in one query
+      // 2️⃣ Get person_id mappings
       const [matches] = await db.query(
         `SELECT person_id, applicant_number 
        FROM applicant_numbering_table 
@@ -4028,17 +4200,12 @@ WHERE proctor LIKE ?
 
       // 3️⃣ Prepare bulk insert values
       const values = [];
-      let skippedCount = 0;
-      const now = new Date(); // ✅ consistent timestamp for all rows
+      const now = new Date();
 
       for (const row of rows) {
         const applicantNumber = row["Applicant ID"] || row["applicant_number"];
         const personId = applicantMap[applicantNumber];
-
-        if (!personId) {
-          skippedCount++;
-          continue;
-        }
+        if (!personId) continue;
 
         const english = Number(row["English"] || 0);
         const science = Number(row["Science"] || 0);
@@ -4046,20 +4213,9 @@ WHERE proctor LIKE ?
         const math = Number(row["Math"] || 0);
         const abstract = Number(row["Abstract"] || 0);
 
-        // ✅ Compute average final rating
         const finalRating = (english + science + filipino + math + abstract) / 5;
 
-        values.push([
-          personId,
-          english,
-          science,
-          filipino,
-          math,
-          abstract,
-          finalRating,
-          loggedInUserId,
-          now // ✅ add date_created
-        ]);
+        values.push([personId, english, science, filipino, math, abstract, finalRating, loggedInUserId, now]);
       }
 
       if (values.length === 0) {
@@ -4069,29 +4225,72 @@ WHERE proctor LIKE ?
       // 4️⃣ Bulk insert
       await db.query(
         `INSERT INTO admission_exam 
-        (person_id, English, Science, Filipino, Math, Abstract, final_rating, user, date_created)
-       VALUES ?
-       ON DUPLICATE KEY UPDATE
-         English = VALUES(English),
-         Science = VALUES(Science),
-         Filipino = VALUES(Filipino),
-         Math = VALUES(Math),
-         Abstract = VALUES(Abstract),
-         final_rating = VALUES(final_rating),
-         user = VALUES(user),
-         date_created = VALUES(date_created)`,
+      (person_id, English, Science, Filipino, Math, Abstract, final_rating, user, date_created)
+      VALUES ?
+      ON DUPLICATE KEY UPDATE
+        English = VALUES(English),
+        Science = VALUES(Science),
+        Filipino = VALUES(Filipino),
+        Math = VALUES(Math),
+        Abstract = VALUES(Abstract),
+        final_rating = VALUES(final_rating),
+        user = VALUES(user),
+        date_created = VALUES(date_created)`,
         [values]
       );
 
-      res.json({
-        success: true,
-        message: `Excel imported successfully!`,
+      // 5️⃣ Get registrar info
+      const [profRows] = await db3.query(
+        "SELECT lname, fname, mname, email FROM prof_table WHERE role = 'registrar' LIMIT 1"
+      );
+
+      const registrar = profRows[0];
+      const registrarEmail = registrar?.email || "registrar@earist.edu.ph";
+      const registrarFullName = registrar
+        ? `${registrar.lname}, ${registrar.fname} ${registrar.mname || ""}`.trim()
+        : "Registrar";
+
+      // 6️⃣ Save notification
+      const message = `📊 Bulk Entrance Exam Scores uploaded`;
+
+      await db.query(
+        "INSERT INTO notifications (type, message, applicant_number, actor_email, actor_name) VALUES (?, ?, ?, ?, ?)",
+        ["update", message, applicant_number, registrarEmail, registrarFullName]
+      );
+
+
+      // 7️⃣ Emit socket event
+      io.emit("notification", {
+        type: "upload",
+        message,
+        applicant_number: null,
+        actor_email: registrarEmail,
+        actor_name: registrarFullName,
+        timestamp: new Date().toISOString(),
       });
+
+      res.json({ success: true, message: "Excel imported successfully!" });
     } catch (err) {
       console.error("❌ Excel import error:", err);
       res.status(500).json({ error: "Failed to import Excel" });
     }
   });
+
+
+  // 🔹 Get Notifications
+  app.get("/api/notifications", async (req, res) => {
+    try {
+      const [rows] = await db.query(
+        "SELECT id, type, message, applicant_number, actor_email, actor_name, timestamp FROM notifications ORDER BY timestamp DESC"
+      );
+      res.json(rows);
+    } catch (err) {
+      console.error("❌ Fetch notifications error:", err);
+      res.status(500).json({ error: "Failed to fetch notifications" });
+    }
+  });
+
+
 
 
 
@@ -4140,9 +4339,10 @@ WHERE proctor LIKE ?
 
 
   // 2) PUT update (must exist)
+  // 📌 Update single Qualifying/Interview scores + log notifications
   app.put("/api/interview/:applicant_number", async (req, res) => {
     const { applicant_number } = req.params;
-    const { qualifying_exam_score, qualifying_interview_score } = req.body;
+    const { qualifying_exam_score, qualifying_interview_score, user_person_id } = req.body;
 
     try {
       const person_id = await getPersonIdByApplicantNumber(applicant_number);
@@ -4150,21 +4350,68 @@ WHERE proctor LIKE ?
         return res.status(404).json({ success: false, message: "Applicant not found" });
       }
 
+      // 1️⃣ Fetch old data
+      const [oldRows] = await db.query(
+        "SELECT qualifying_result, interview_result FROM person_status_table WHERE person_id = ?",
+        [person_id]
+      );
+      const oldData = oldRows[0] || {};
+
       const qExam = Number(qualifying_exam_score) || 0;
       const qInterview = Number(qualifying_interview_score) || 0;
       const totalAve = (qExam + qInterview) / 2;
 
-      const [result] = await db.query(
-        `
-      UPDATE person_status_table
-      SET qualifying_result = ?, interview_result = ?, exam_result = ?
-      WHERE person_id = ?
-      `,
+      // 2️⃣ Update
+      await db.query(
+        `UPDATE person_status_table
+       SET qualifying_result = ?, interview_result = ?, exam_result = ?
+       WHERE person_id = ?`,
         [qExam, qInterview, totalAve, person_id]
       );
 
-      if (result.affectedRows === 0) {
-        return res.status(404).json({ success: false, message: "Record not found" });
+
+      const [actorRows] = await db3.query(
+        "SELECT person_id, email, role FROM user_accounts WHERE person_id = ? LIMIT 1",
+        [user_person_id]
+      );
+      const actor = actorRows[0];
+      const actorEmail = actor?.email || "system@earist.edu.ph";
+      const actorName = actor?.role ? actor.role.toUpperCase() : "SYSTEM";
+
+
+      // 4️⃣ Compare changes
+      const changes = [];
+      if (oldData.qualifying_result !== undefined && oldData.qualifying_result != qExam) {
+        changes.push("Qualifying Exam Result");
+      }
+      if (oldData.interview_result !== undefined && oldData.interview_result != qInterview) {
+        changes.push("Interview Result");
+      }
+
+      // 5️⃣ Insert notifications if changed
+      if (changes.length > 0) {
+        const message = `📝 ${changes.join(", ")} updated for Applicant #${applicant_number}`;
+
+        await db.query(
+          `INSERT INTO notifications (type, message, applicant_number, actor_email, actor_name, timestamp)
+         SELECT ?, ?, ?, ?, ?, NOW()
+         WHERE NOT EXISTS (
+           SELECT 1 FROM notifications
+           WHERE applicant_number = ?
+             AND message = ?
+             AND timestamp >= NOW() - INTERVAL 1 SECOND
+         )`,
+          ["update", message, applicant_number, actorEmail, actorName, applicant_number, message]
+        );
+
+        io.emit("notification", {
+          type: "update",
+          message,
+          applicant_number,
+          actor_email: actorEmail,
+          actor_name: actorName,
+          timestamp: new Date().toISOString(),
+        });
       }
 
       res.json({ success: true, message: "Scores updated successfully" });
@@ -4173,6 +4420,7 @@ WHERE proctor LIKE ?
       res.status(500).json({ success: false, message: "Server error" });
     }
   });
+
 
   // ---------------------------------------------------------
   // 2) SAVE or UPDATE (UPSERT) using person_status_table
@@ -4752,81 +5000,112 @@ io.on("connection", (socket) => {
     return `${h}:${minutes} ${ampm}`;
   }
 
-  socket.on("send_interview_emails", async ({ schedule_id, applicant_numbers, subject, senderName, message }) => {
+  // 📩 Handle sending interview schedule emails
+  socket.on("send_interview_emails", async ({ schedule_id, applicant_numbers, subject, senderName, message, user_person_id }) => {
     try {
-      if (!schedule_id || !Array.isArray(applicant_numbers) || applicant_numbers.length === 0) {
-        socket.emit("send_schedule_emails_result", { success: false, error: "Invalid data provided." });
-        return;
-      }
-
-      const [[schedule]] = await db.query(
-        `SELECT * FROM interview_exam_schedule WHERE schedule_id = ?`,
-        [schedule_id]
-      );
-
-      if (!schedule) {
-        socket.emit("send_schedule_emails_result", { success: false, error: "Schedule not found." });
-        return;
-      }
-
-      const [applicants] = await db.query(
+      const [rows] = await db.query(
         `SELECT 
-        ia.applicant_id,
-        a.applicant_number,
-        p.person_id,
-        p.first_name,
-        p.last_name,
-        p.emailAddress,
-         p.campus 
-      FROM interview_applicants ia
-      LEFT JOIN applicant_numbering_table a ON ia.applicant_id = a.applicant_number
-      LEFT JOIN person_table p ON a.person_id = p.person_id
-      WHERE ia.applicant_id IN (?)`,
-        [applicant_numbers]
+         ia.schedule_id,
+         s.day_description,
+         s.room_description,
+         s.start_time,
+         s.end_time,
+         an.applicant_number,
+         p.person_id,
+         p.first_name,
+         p.last_name,
+         p.emailAddress
+       FROM interview_applicants ia
+       JOIN interview_schedule s 
+         ON ia.schedule_id = s.schedule_id
+       JOIN applicant_numbering_table an 
+         ON ia.applicant_id = an.applicant_number
+       JOIN person_table p 
+         ON an.person_id = p.person_id
+       WHERE ia.schedule_id = ? AND an.applicant_number IN (?)`,
+        [schedule_id, applicant_numbers]
       );
 
-      for (const appl of applicants) {
-        const campusName = appl.campus || "EARIST MANILA";  // default if null
+      if (rows.length === 0) {
+        return socket.emit("send_schedule_emails_result", {
+          success: false,
+          error: "No applicants found for this interview schedule.",
+        });
+      }
+
+      // 🔹 Lookup actor info from user_accounts using person_id
+      const [actorRows] = await db3.query(
+        "SELECT email, role FROM user_accounts WHERE person_id = ? LIMIT 1",
+        [user_person_id]
+      );
+      const actor = actorRows[0];
+      const actorEmail = actor?.email || "system@earist.edu.ph";
+      const actorName = actor?.role ? actor.role.toUpperCase() : "SYSTEM";
+
+      const sent = [], failed = [];
+
+      for (const row of rows) {
+        if (!row.emailAddress) {
+          failed.push(row.applicant_number);
+          continue;
+        }
+
+        const formattedStart = new Date(`1970-01-01T${row.start_time}`).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true });
+        const formattedEnd = new Date(`1970-01-01T${row.end_time}`).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true });
+
+        const personalizedMsg = message
+          .replace("{first_name}", row.first_name)
+          .replace("{last_name}", row.last_name)
+          .replace("{applicant_number}", row.applicant_number)
+          .replace("{day}", row.day_description)
+          .replace("{room}", row.room_description)
+          .replace("{start_time}", formattedStart)
+          .replace("{end_time}", formattedEnd);
 
         const mailOptions = {
-          from: `"${senderName || campusName}" <${process.env.EMAIL_USER}>`,
-          to: appl.emailAddress,
-          subject: subject || "Interview Schedule Assignment",
-          text: message
-            .replace("{first_name}", appl.first_name)
-            .replace("{last_name}", appl.last_name)
-            .replace("{applicant_number}", appl.applicant_number)
-            .replace("{day}", schedule.day_description)
-            .replace("{room}", schedule.room_description)
-            .replace("{start_time}", formatTime(schedule.start_time))
-            .replace("{end_time}", formatTime(schedule.end_time)),
+          from: `"${senderName}" <${process.env.EMAIL_USER}>`,
+          to: row.emailAddress,
+          subject,
+          text: personalizedMsg,
         };
 
         try {
           await transporter.sendMail(mailOptions);
-          console.log(`📧 Email sent to ${appl.emailAddress}`);
+
+          await db.query(
+            `INSERT INTO notifications (type, message, applicant_number, actor_email, actor_name, timestamp)
+           VALUES (?, ?, ?, ?, ?, NOW())`,
+            [
+              "email",
+              `📧 Interview schedule email sent for Applicant #${row.applicant_number} (Schedule #${row.schedule_id})`,
+              row.applicant_number,
+              actorEmail,
+              actorName,
+            ]
+          );
+
+          sent.push(row.applicant_number);
         } catch (err) {
-          console.error(`❌ Failed to send email to ${appl.emailAddress}:`, err);
+          console.error(`❌ Failed to send interview email to ${row.emailAddress}:`, err.message);
+          failed.push(row.applicant_number);
         }
       }
 
+      socket.emit("send_schedule_emails_result", {
+        success: true,
+        sent,
+        failed,
+        message: `Interview emails processed: Sent=${sent.length}, Failed=${failed.length}`,
+      });
 
-      await db.query(
-        `UPDATE interview_applicants SET email_sent = 1 WHERE applicant_id IN (?)`,
-        [applicant_numbers]
-      );
-
-      await db.query(
-        `UPDATE person_status_table SET interview_status = 1 WHERE applicant_id IN (?)`,
-        [applicant_numbers]
-      );
-
-      socket.emit("send_schedule_emails_result", { success: true, message: "Emails sent successfully." });
       io.emit("schedule_updated", { schedule_id });
 
     } catch (err) {
-      console.error("❌ Error sending interview emails:", err);
-      socket.emit("send_schedule_emails_result", { success: false, error: "Failed to send emails." });
+      console.error("Error in send_interview_emails:", err);
+      socket.emit("send_schedule_emails_result", {
+        success: false,
+        error: "Server error sending interview emails.",
+      });
     }
   });
 
@@ -5064,8 +5343,18 @@ io.on("connection", (socket) => {
     return `${h}:${minutes} ${ampm}`;
   }
 
-  socket.on("send_schedule_emails", async ({ schedule_id }) => {
+  socket.on("send_schedule_emails", async ({ schedule_id, user_person_id }) => {
     try {
+      // 1️⃣ Get actor info from user_accounts
+      const [actorRows] = await db3.query(
+        "SELECT email, role FROM user_accounts WHERE person_id = ? LIMIT 1",
+        [user_person_id]
+      );
+      const actor = actorRows[0];
+      const actorEmail = actor?.email || "system@earist.edu.ph";
+      const actorName = actor ? actor.role.toUpperCase() : "SYSTEM";
+
+      // 2️⃣ Fetch applicants with schedule
       const [rows] = await db.query(
         `SELECT 
          ea.schedule_id,
@@ -5077,7 +5366,8 @@ io.on("connection", (socket) => {
          p.person_id,
          p.first_name,
          p.last_name,
-         p.emailAddress
+         p.emailAddress,
+         p.campus
        FROM exam_applicants ea
        JOIN entrance_exam_schedule s 
          ON ea.schedule_id = s.schedule_id
@@ -5096,14 +5386,13 @@ io.on("connection", (socket) => {
         });
       }
 
-      const batchSize = 5;   // send 5 emails at a time
-      const delayMs = 1000;  // 1 second between batches
+      const batchSize = 5;
+      const delayMs = 1000;
 
       const sent = [];
       const failed = [];
       const skipped = [];
 
-      // Function to send one email and update DB
       const sendEmail = async (row) => {
         if (!row.emailAddress) {
           skipped.push(row.applicant_number);
@@ -5111,9 +5400,7 @@ io.on("connection", (socket) => {
           return;
         }
 
-        // ✅ Use their actual campus (default to MANILA if missing)
         const campus = row.campus || "EARIST MANILA";
-
         const formattedStart = formatTime(row.start_time);
         const formattedEnd = formatTime(row.end_time);
 
@@ -5130,11 +5417,17 @@ You have been assigned to the following entrance exam schedule:
 🕒 Time: ${formattedStart} - ${formattedEnd}
 🆔 Applicant No: ${row.applicant_number}
 
+Please log in to your Applicant Form Dashboard, click on your Exam Permit, and print it. 
+This printed permit must be presented to your proctor on the exam day to verify your eligibility.
 
-Please proceed to your campus Admission Office tomorrow to claim your Examination Permit.
-Also, kindly print your Personal Data Form, which you can find at the top of your Applicant Form.
-Please arrive on time and bring all the required documents. 
+⚠️ Important Reminders:
+- Arrive at least 30 minutes before your scheduled exam.  
+- Bring your printed exam permit, a valid ID, your own pen, and all required documents.  
+- Wear a plain white t-shirt on the exam day.  
 
+Thank you and good luck!
+
+EARIST Admission Office,
 - ${campus}`,
         };
 
@@ -5143,16 +5436,24 @@ Please arrive on time and bring all the required documents.
 
           await db.query(
             `UPDATE exam_applicants 
-       SET email_sent = 1 
-       WHERE applicant_id = ? AND schedule_id = ?`,
+             SET email_sent = 1 
+           WHERE applicant_id = ? AND schedule_id = ?`,
             [row.applicant_number, row.schedule_id]
           );
 
           await db.query(
             `UPDATE person_status_table 
-       SET exam_status = 1 
-       WHERE person_id = ?`,
+             SET exam_status = 1 
+           WHERE person_id = ?`,
             [row.person_id]
+          );
+
+          // ✅ log per applicant into notifications
+          const message = `📧 Exam schedule email sent for Applicant #${row.applicant_number} (Schedule #${row.schedule_id})`;
+          await db.query(
+            `INSERT INTO notifications (type, message, applicant_number, actor_email, actor_name, timestamp)
+           VALUES (?, ?, ?, ?, ?, NOW())`,
+            ["email", message, row.applicant_number, actorEmail, actorName]
           );
 
           console.log(`✅ Email sent + flags updated for ${row.emailAddress}`);
@@ -5173,7 +5474,7 @@ Please arrive on time and bring all the required documents.
         }
       }
 
-      // 🔹 Notify sender
+      // 🔹 Notify sender (summary)
       socket.emit("send_schedule_emails_result", {
         success: true,
         sent,
@@ -5182,9 +5483,8 @@ Please arrive on time and bring all the required documents.
         message: `Emails processed: Sent=${sent.length}, Failed=${failed.length}, Skipped=${skipped.length}`,
       });
 
-      // 🔹 Notify all clients so frontend refreshes instantly
+      // 🔹 Broadcast refresh
       io.emit("schedule_updated", { schedule_id });
-
     } catch (err) {
       console.error("Error in send_schedule_emails:", err);
       socket.emit("send_schedule_emails_result", {
@@ -5193,7 +5493,6 @@ Please arrive on time and bring all the required documents.
       });
     }
   });
-
 
 });
 
@@ -9899,6 +10198,286 @@ app.get("/api/college/persons", async (req, res) => {
     res.status(500).send("Server error");
   }
 });
+
+app.post("/api/import-xlsx", upload.single("file"), async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ error: "No file uploaded" });
+    }
+
+    // Parse Excel
+    const workbook = XLSX.read(req.file.buffer, { type: "buffer" });
+    const sheet = workbook.Sheets[workbook.SheetNames[0]];
+    const rows = XLSX.utils.sheet_to_json(sheet, {
+      header: "A",
+      defval: "",
+      raw: true
+    });
+
+    // --- Step 1: Extract metadata (before subjects) ---
+    const metadata = {};
+    for (const row of rows) {
+      if (String(row.A || "").trim().toLowerCase().includes("subject code")) break;
+      if (row.A) {
+        const key = String(row.A).trim().replace(":", "");
+        const value = row.B ? String(row.B).trim() : "";
+        metadata[key] = value;
+      }
+    }
+
+    console.log("📌 Extracted metadata:", metadata);
+
+    const studentNumber = metadata["Student No."] || metadata["Student No"];
+    const program_code = metadata["Program"];
+    const curriculum_raw = metadata["Curriculum"];
+    const year_description = curriculum_raw ? curriculum_raw.split("-")[0].trim() : null;
+
+    if (!studentNumber || !program_code || !year_description) {
+      return res.status(400).json({ error: "Missing required metadata from Excel" });
+    }
+
+    // --- Step 2: DB lookups for program/year ---
+    const [[yearRow]] = await db3.query(
+      "SELECT year_id FROM year_table WHERE year_description = ?",
+      [year_description]
+    );
+    if (!yearRow) return res.status(400).json({ error: `Year ${year_description} not found` });
+
+    const [[program]] = await db3.query(
+      "SELECT program_id FROM program_table WHERE program_code = ?",
+      [program_code]
+    );
+    if (!program) return res.status(400).json({ error: `Program code ${program_code} not found` });
+
+    const [[curriculum]] = await db3.query(
+      "SELECT curriculum_id FROM curriculum_table WHERE year_id = ? AND program_id = ?",
+      [yearRow.year_id, program.program_id]
+    );
+    if (!curriculum) return res.status(400).json({ error: "No matching curriculum found" });
+
+    // --- Step 3: Process each School Year + Semester block ---
+    const results = [];
+    let currentSY = null;
+    let subjects = [];
+
+    for (const row of rows) {
+      const text = String(row.A || "").trim();
+
+      // Detect new "School Year" row
+      if (/^School Year/i.test(text)) {
+        // If we already collected subjects for previous block, save them
+        if (currentSY && subjects.length > 0) {
+          results.push({ ...currentSY, subjects });
+          subjects = [];
+        }
+
+        // Extract School Year + Semester
+        const syMatch = text.match(/School Year:\s*(\d{4})-(\d{4})/i);
+        const normalizedSchoolYear = syMatch ? syMatch[1] : null;
+
+        let normalizedSemester = null;
+        if (/first semester/i.test(text)) normalizedSemester = "First Semester";
+        else if (/second semester/i.test(text)) normalizedSemester = "Second Semester";
+        else if (/summer/i.test(text)) normalizedSemester = "Summer";
+
+        currentSY = { normalizedSchoolYear, normalizedSemester };
+      }
+      // Detect Subject rows
+      else if (currentSY && row.A && !/^Subject Code/i.test(text)) {
+        const finalGradeRaw = String(row.D || "").trim();
+        let finalGrade = 0.0;
+        let enRemark = 0;
+        let status = 0;
+
+        if (finalGradeRaw) {
+          if (["INC", "INCOMPLETE"].includes(finalGradeRaw.toUpperCase())) {
+            enRemark = 3; // Incomplete
+          } else {
+            const gradeNum = parseFloat(finalGradeRaw);
+            if (!isNaN(gradeNum)) {
+              finalGrade = gradeNum;
+              if (gradeNum >= 3.0) {
+                enRemark = 2; // Failed
+                status = 1;
+              } else if (gradeNum < 3.0) {
+                enRemark = 1; // Passed
+                status = 0;
+              }
+            }
+          }
+        }
+
+        subjects.push({
+          course_code: row.A,
+          description: row.B || "",
+          units: row.C || 0,
+          final_grade: finalGrade,
+          en_remark: enRemark,
+          status
+        });
+      }
+    }
+
+    // Push last block if exists
+    if (currentSY && subjects.length > 0) {
+      results.push({ ...currentSY, subjects });
+    }
+
+    console.log("📘 Parsed results:", results);
+
+    // --- Step 4: Insert/Update per block ---
+    let totalInserted = 0, totalUpdated = 0;
+    for (const block of results) {
+      const { normalizedSchoolYear, normalizedSemester, subjects } = block;
+
+      if (!normalizedSchoolYear || !normalizedSemester) continue;
+
+      const [[schoolYearRow]] = await db3.query(
+        "SELECT year_id FROM year_table WHERE year_description = ?",
+        [normalizedSchoolYear]
+      );
+      if (!schoolYearRow) continue;
+
+      const [[semesterRow]] = await db3.query(
+        "SELECT semester_id FROM semester_table WHERE semester_description = ?",
+        [normalizedSemester]
+      );
+      if (!semesterRow) continue;
+
+      const [[activeYear]] = await db3.query(
+        "SELECT id FROM active_school_year_table WHERE year_id = ? AND semester_id = ?",
+        [schoolYearRow.year_id, semesterRow.semester_id]
+      );
+      if (!activeYear) continue;
+
+      const active_school_year_id = activeYear.id;
+
+      for (const subj of subjects) {
+        if (!subj.course_code) continue;
+
+        const [[course]] = await db3.query(
+          "SELECT course_id FROM course_table WHERE course_code = ?",
+          [subj.course_code]
+        );
+        if (!course) continue;
+
+        const [result] = await db3.query(
+          `UPDATE enrolled_subject
+           SET final_grade = ?, en_remarks = ?, status = ?
+           WHERE student_number = ?
+             AND course_id = ?
+             AND curriculum_id = ?
+             AND active_school_year_id = ?`,
+          [
+            subj.final_grade,
+            subj.en_remark,
+            subj.status,
+            studentNumber,
+            course.course_id,
+            curriculum.curriculum_id,
+            active_school_year_id
+          ]
+        );
+
+        if (result.affectedRows > 0) {
+          totalUpdated += result.affectedRows;
+        } else {
+          await db3.query(
+            `INSERT INTO enrolled_subject
+              (student_number, curriculum_id, course_id, active_school_year_id,
+               midterm, finals, final_grade, en_remarks, department_section_id, status, fe_status)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            [
+              studentNumber,
+              curriculum.curriculum_id,
+              course.course_id,
+              active_school_year_id,
+              0.0,
+              0.0,
+              subj.final_grade,
+              subj.en_remark,
+              req.body.department_section_id || 0,
+              subj.status,
+              0
+            ]
+          );
+          totalInserted++;
+        }
+      }
+    }
+
+    res.json({
+      success: true,
+      updated: totalUpdated,
+      inserted: totalInserted,
+      studentNumber,
+      program_code,
+      year_description
+    });
+  } catch (err) {
+    console.error("❌ Excel import error:", err);
+    res.status(500).json({ error: "Failed to import Excel" });
+  }
+});
+
+// 📌 Get interviewer schedules + applicants
+app.get("/api/interviewers", async (req, res) => {
+  const { query } = req.query;
+
+  try {
+    // 1. Find schedules that match interviewer name
+    const [schedules] = await db.query(
+      "SELECT * FROM interview_exam_schedule WHERE interviewer LIKE ?",
+      [`%${query}%`]
+    );
+
+    if (schedules.length === 0) {
+      return res.json([]);
+    }
+
+    // 2. For each schedule, attach applicants
+    const results = await Promise.all(
+      schedules.map(async (sched) => {
+        const [applicants] = await db.query(
+          `
+          SELECT 
+            ia.applicant_id AS applicant_number,
+            ia.email_sent,
+            ia.status,
+            p.person_id,
+            p.last_name,
+            p.first_name,
+            p.middle_name,
+            p.program,
+            s.interviewer,
+            s.building_description,
+            s.room_description,
+            s.day_description,
+            s.start_time,
+            s.end_time
+          FROM interview_applicants ia
+          JOIN applicant_numbering_table an 
+            ON ia.applicant_id = an.applicant_number
+          JOIN person_table p 
+            ON an.person_id = p.person_id
+          JOIN interview_exam_schedule s
+            ON ia.schedule_id = s.schedule_id
+          WHERE ia.schedule_id = ?
+          `,
+          [sched.schedule_id]
+        );
+
+        return { schedule: sched, applicants };
+      })
+    );
+
+    res.json(results);
+  } catch (err) {
+    console.error("❌ Error in /api/interviewers:", err);
+    res.status(500).send("Server error");
+  }
+});
+
 
 
 http.listen(5000, () => {

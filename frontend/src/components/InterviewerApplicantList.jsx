@@ -51,16 +51,17 @@ const InterviewerApplicantList = () => {
 
   const handleSearch = async () => {
     try {
-      const { data } = await axios.get(
-        "http://localhost:5000/api/proctor-applicants",
-        { params: { query: searchQuery } }
-      );
-      setProctor(data[0]?.schedule || null); // first schedule if multiple
-      setApplicants(data[0]?.applicants || []);
+      const { data } = await axios.get("http://localhost:5000/api/interviewers", {
+        params: { query: searchQuery },
+      });
+
+      setProctor(data[0]?.schedule || null);   // schedule details
+      setApplicants(data[0]?.applicants || []); // list of applicants
     } catch (err) {
       console.error(err);
     }
   };
+
 
   const [curriculumOptions, setCurriculumOptions] = useState([]);
 
@@ -156,7 +157,7 @@ th {
 
   <!-- Row 1 -->
   <div style="display: flex; justify-content: space-between; width: 100%;">
-    <span><b>Proctor:</b> ${proctor?.proctor || "N/A"}</span>
+    <span><b>Interviewer:</b> ${proctor?.proctor || "N/A"}</span>
     <span><b>Building:</b> ${proctor?.building_description || "N/A"}</span>
   </div>
 
@@ -234,23 +235,7 @@ th {
     return () => clearTimeout(delayDebounce);
   }, [searchQuery]);
 
-  // 🔒 Disable right-click
-  document.addEventListener('contextmenu', (e) => e.preventDefault());
 
-  // 🔒 Block DevTools shortcuts + Ctrl+P silently
-  document.addEventListener('keydown', (e) => {
-    const isBlockedKey =
-      e.key === 'F12' || // DevTools
-      e.key === 'F11' || // Fullscreen
-      (e.ctrlKey && e.shiftKey && (e.key.toLowerCase() === 'i' || e.key.toLowerCase() === 'j')) || // Ctrl+Shift+I/J
-      (e.ctrlKey && e.key.toLowerCase() === 'u') || // Ctrl+U (View Source)
-      (e.ctrlKey && e.key.toLowerCase() === 'p');   // Ctrl+P (Print)
-
-    if (isBlockedKey) {
-      e.preventDefault();
-      e.stopPropagation();
-    }
-  });
 
 
 
@@ -288,9 +273,9 @@ th {
           value={searchQuery}
           onChange={(e) => {
             setSearchQuery(e.target.value);
-            setCurrentPage(1); // reset page when searching
-            handleSearch(); // 🔍 auto-search as you type
+            handleSearch();
           }}
+
           InputProps={{
             startAdornment: <Search sx={{ mr: 1 }} />,
           }}
@@ -352,7 +337,7 @@ th {
             fontSize: "16px",
           }}
         >
-          <span><b>Proctor:</b> {proctor.proctor || "N/A"}</span>
+          <span><b>Interviewer:</b> {proctor.interviewer || "N/A"}</span>
           <span><b>Building:</b> {proctor.building_description || "N/A"}</span>
           <span><b>Room:</b> {proctor.room_description || "N/A"}</span>
           <span>

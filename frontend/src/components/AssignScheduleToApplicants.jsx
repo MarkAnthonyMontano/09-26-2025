@@ -191,14 +191,14 @@ const AssignScheduleToApplicants = () => {
   }, []);
 
   // ⬇️ Add this inside ApplicantList component, before useEffect
-const fetchAllApplicants = async () => {
-  try {
-    const res = await axios.get("http://localhost:5000/api/verified-ecat-applicants");
-    setPersons(res.data);
-  } catch (err) {
-    console.error("Error fetching verified ECAT applicants:", err);
-  }
-};
+  const fetchAllApplicants = async () => {
+    try {
+      const res = await axios.get("http://localhost:5000/api/verified-ecat-applicants");
+      setPersons(res.data);
+    } catch (err) {
+      console.error("Error fetching verified ECAT applicants:", err);
+    }
+  };
 
   // ================= FUNCTIONS =================
   const [customCount, setCustomCount] = useState(0);
@@ -422,7 +422,6 @@ const fetchAllApplicants = async () => {
       return;
     }
 
-    // ✅ get applicants from persons already assigned to this schedule
     const assignedApplicants = persons
       .filter(p => p.schedule_id === selectedSchedule)
       .map(p => p.applicant_number);
@@ -432,28 +431,14 @@ const fetchAllApplicants = async () => {
       return;
     }
 
-    // ✅ directly send the emails
-    socket.emit("send_schedule_emails", { schedule_id: selectedSchedule, applicant_numbers: assignedApplicants });
-
-    socket.once("send_schedule_emails_result", (emailRes) => {
-      if (emailRes.success) {
-        setSnack({
-          open: true,
-          message: emailRes.message || "Emails sent successfully.",
-          severity: "success"
-        });
-        setSelectedApplicants(new Set()); // clear selections
-      } else {
-        setSnack({
-          open: true,
-          message: emailRes.error || "Failed to send emails.",
-          severity: "error"
-        });
-      }
+    socket.emit("send_schedule_emails", {
+      schedule_id: selectedSchedule,
+      applicant_numbers: assignedApplicants,
+      user_person_id: localStorage.getItem("person_id") // ✅ use logged in user
     });
-
-
   };
+
+
 
   const [schedules, setSchedules] = useState([]);
 
@@ -761,7 +746,7 @@ const fetchAllApplicants = async () => {
               >
                 <MenuItem value="">-- Select Schedule --</MenuItem>
                 {[...schedules]
-                 .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+                  .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
 
                   .map((s) => (
                     <MenuItem key={s.schedule_id} value={s.schedule_id}>

@@ -3,6 +3,7 @@ import axios from "axios";
 import { Box, Button, Grid, Typography, Table, TableBody, TableCell, TableHead, TableRow, Paper, TextField, MenuItem, Container } from "@mui/material";
 import LinearWithValueLabel from './LinearWithValueLabel';
 import { Snackbar, Alert } from "@mui/material";
+import { FaFileExcel } from "react-icons/fa";
 
 const CourseTagging = () => {
   const [data, setdata] = useState([]);
@@ -344,8 +345,43 @@ const CourseTagging = () => {
     fetchDepartments();
   }, []);
 
+  const [selectedFile, setSelectedFile] = useState(null);
+
   const handleSelect = (departmentId) => {
     setSelectedDepartment(departmentId);
+  };
+
+  const handleImport = async () => {
+    try {
+      if (!selectedFile) {
+        alert("Please choose a file first!");
+        return;
+      }
+
+      const formData = new FormData();
+      formData.append("file", selectedFile);
+
+      const res = await axios.post("http://localhost:5000/api/import-xlsx", formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+
+      if (res.data.success) {
+        alert(res.data.message || "Excel imported successfully!");
+        setSelectedFile(null);
+
+      } else {
+        alert(res.data.error || "Failed to import");
+      }
+    } catch (err) {
+      console.error("❌ Import error:", err);
+      alert("Import failed: " + (err.response?.data?.error || err.message));
+    }
+  };
+  
+  const handleFileChange = (e) => {
+    if (e.target.files && e.target.files.length > 0) {
+        setSelectedFile(e.target.files[0]);
+    }
   };
 
    // 🔒 Disable right-click
@@ -419,6 +455,45 @@ const CourseTagging = () => {
         {/* Available Courses */}
         <Box component={Paper} backgroundColor={"#f1f1f1"} p={2}>
           {/* Search Student */}
+          <Box sx={{display:"flex",flexWrap:"wrap", gap: "1rem", marginBottom: "0.5rem"}}>
+                          <Box display="flex" alignItems="center" gap={1} sx={{ minWidth: 200 }}>
+                            <input
+                              type="file"
+                              accept=".xlsx,.xls"
+                              onChange={handleFileChange}
+                              style={{ display: "none" }}
+                              id="excel-upload"
+                            />
+                            <button
+                              onClick={() => document.getElementById("excel-upload").click()}
+                              style={{
+                                border: "2px solid green",
+                                backgroundColor: "#f0fdf4",
+                                color: "green",
+                                borderRadius: "5px",
+                                cursor: "pointer",
+                                fontSize: "14px",
+                                fontWeight: "bold",
+                                height: "60px",
+                                display: "flex",
+                                alignItems: "center",
+                                gap: "8px",
+                                justifyContent: "center",
+                                userSelect: "none",
+                                width: "230px", // ✅ same width as Print
+                              }}
+                              type="button"
+                            >
+                              <FaFileExcel size={20} />
+                              Choose Excel
+                            </button>
+                          </Box>
+                          <Box display="flex" alignItems="center" gap={1} sx={{ minWidth: 200 }}>
+                            <Button variant="contained" fullWidth sx={{height: '60px', background: 'maroon' }} onClick={handleImport}>
+                              Upload
+                            </Button>
+                          </Box>
+                        </Box>
           <Box>
             <Typography variant="h6">
               Name: &emsp;

@@ -115,7 +115,7 @@ const Dashboard = () => {
 
   const [date, setDate] = useState(new Date());
 
-  const days = ["Sun", "Mon", "Tue", "Wed" , "Thur", "Fri", "Sat"];
+  const days = ["Sun", "Mon", "Tue", "Wed", "Thur", "Fri", "Sat"];
 
   const year = date.getFullYear();
   const month = date.getMonth();
@@ -181,7 +181,7 @@ const Dashboard = () => {
   }, [year]);  // 👈 refetch when year changes
 
   const [monthlyApplicants, setMonthlyApplicants] = useState([]);
-  
+
 
   // After fetching monthlyApplicants from API
   useEffect(() => {
@@ -266,7 +266,7 @@ const Dashboard = () => {
             sx={{
               border: "2px solid maroon",
               boxShadow: 3,
-          
+
               height: "135px",
               marginLeft: "10px",
               p: 2,
@@ -463,7 +463,7 @@ const Dashboard = () => {
               <Grid container spacing={0.5} sx={{ mt: 1 }}>
                 {days.map((day, idx) => (
                   <Grid item xs key={idx}>
-                    <Typography variant="body2" align="center" sx={{ fontWeight: "bold",  }}>
+                    <Typography variant="body2" align="center" sx={{ fontWeight: "bold", }}>
                       {day}
                     </Typography>
                   </Grid>
@@ -680,7 +680,16 @@ const Dashboard = () => {
                 <Typography variant="body2" color="textSecondary">
                   No year level data available.
                 </Typography>
+
+
               )}
+              <Typography variant="body2" color="textSecondary">
+                Regular Students:
+              </Typography>
+              <Typography variant="body2" color="textSecondary">
+                Irregular Students:
+              </Typography>
+
             </CardContent>
           </Card>
         </Grid>

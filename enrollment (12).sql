@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Host: 127.0.0.1
--- Generation Time: Sep 24, 2025 at 05:52 PM
+-- Generation Time: Sep 25, 2025 at 10:40 PM
 -- Server version: 10.4.32-MariaDB
 -- PHP Version: 8.2.12
 
@@ -1636,18 +1636,11 @@ CREATE TABLE `requirement_uploads` (
   `remarks` varchar(255) DEFAULT NULL,
   `status` int(11) DEFAULT NULL,
   `document_status` varchar(255) DEFAULT NULL,
+  `missing_documents` varchar(255) DEFAULT NULL,
   `registrar_status` int(11) DEFAULT NULL,
-  `created_at` timestamp NOT NULL DEFAULT current_timestamp()
+  `created_at` datetime DEFAULT current_timestamp(),
+  `last_updated_by` int(11) DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
-
---
--- Dumping data for table `requirement_uploads`
---
-
-INSERT INTO `requirement_uploads` (`upload_id`, `requirements_id`, `person_id`, `submitted_documents`, `file_path`, `original_name`, `remarks`, `status`, `document_status`, `registrar_status`, `created_at`) VALUES
-(86, 1, 5, NULL, '/uploads/1_BirthCertificate_2025.pdf', 'Mark.pdf', NULL, NULL, NULL, NULL, '2025-07-30 06:10:06'),
-(98, 1, 204, NULL, '/uploads/2025100005_BirthCertificate_2025.pdf', 'Recommendation-MIS-new-SA-7-2025.pdf', 'okay', 1, 'Documents Verified & ECAT', NULL, '2025-07-31 18:40:02'),
-(103, 2, 204, NULL, '2025100005_Form138_2025.pdf', 'Certifate_of_registration (1).pdf', 'pwede na', 2, 'Documents Verified & ECAT', NULL, '2025-08-04 05:35:52');
 
 -- --------------------------------------------------------
 
@@ -2517,7 +2510,7 @@ ALTER TABLE `requirements_table`
 -- AUTO_INCREMENT for table `requirement_uploads`
 --
 ALTER TABLE `requirement_uploads`
-  MODIFY `upload_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=105;
+  MODIFY `upload_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=178;
 
 --
 -- AUTO_INCREMENT for table `room_day_table`

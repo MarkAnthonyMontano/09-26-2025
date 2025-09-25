@@ -533,28 +533,37 @@ const Dashboard1 = (props) => {
     }
   };
 
+  const [examPermitError, setExamPermitError] = useState("");
+  const [examPermitModalOpen, setExamPermitModalOpen] = useState(false);
+
+  const handleCloseExamPermitModal = () => {
+    setExamPermitModalOpen(false);
+    setExamPermitError("");
+  };
+
   const handleExamPermitClick = async () => {
-  try {
-    // ✅ fetch verified exam applicants
-    const res = await axios.get("http://localhost:5000/api/verified-exam-applicants");
-    const verified = res.data.some(a => a.person_id === parseInt(userID));
+    try {
+      const res = await axios.get("http://localhost:5000/api/verified-exam-applicants");
+      const verified = res.data.some(a => a.person_id === parseInt(userID));
 
-    if (!verified) {
-      alert("❌ You cannot print the Exam Permit until all required documents are verified.");
-      return;
+      if (!verified) {
+        setExamPermitError("❌ You cannot print the Exam Permit until all required documents are verified.");
+        setExamPermitModalOpen(true);
+        return;
+      }
+
+      // ✅ Render permit and print
+      setShowPrintView(true);
+      setTimeout(() => {
+        printDiv();
+        setShowPrintView(false);
+      }, 500);
+    } catch (err) {
+      console.error("Error verifying exam permit eligibility:", err);
+      setExamPermitError("⚠️ Unable to check document verification status right now.");
+      setExamPermitModalOpen(true);
     }
-
-    // ✅ Render permit and print
-    setShowPrintView(true);
-    setTimeout(() => {
-      printDiv();
-      setShowPrintView(false); // cleanup after printing
-    }, 500);
-  } catch (err) {
-    console.error("Error verifying exam permit eligibility:", err);
-    alert("⚠️ Unable to check document verification status right now.");
-  }
-};
+  };
 
 
   const links = [
@@ -2401,6 +2410,45 @@ const Dashboard1 = (props) => {
                 </Box>
               </Box>
             </Modal>
+
+            <Modal
+              open={examPermitModalOpen}
+              onClose={handleCloseExamPermitModal}
+              aria-labelledby="exam-permit-error-title"
+              aria-describedby="exam-permit-error-description"
+            >
+              <Box
+                sx={{
+                  position: "absolute",
+                  top: "50%",
+                  left: "50%",
+                  transform: "translate(-50%, -50%)",
+                  width: 400,
+                  bgcolor: "background.paper",
+                  border: "2px solid #6D2323",
+                  boxShadow: 24,
+                  p: 4,
+                  borderRadius: 2,
+                  textAlign: "center",
+                }}
+              >
+                <ErrorIcon sx={{ color: "#6D2323", fontSize: 50, mb: 2 }} />
+                <Typography id="exam-permit-error-title" variant="h6" component="h2" color="maroon">
+                  Exam Permit Notice
+                </Typography>
+                <Typography id="exam-permit-error-description" sx={{ mt: 2 }}>
+                  {examPermitError}
+                </Typography>
+                <Button
+                  onClick={handleCloseExamPermitModal}
+                  variant="contained"
+                  sx={{ mt: 3, backgroundColor: "#6D2323", "&:hover": { backgroundColor: "#8B0000" } }}
+                >
+                  Close
+                </Button>
+              </Box>
+            </Modal>
+
 
             <Box display="flex" justifyContent="right" mt={4}>
               {/* Previous Page Button */}

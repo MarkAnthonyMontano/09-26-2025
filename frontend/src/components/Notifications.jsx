@@ -50,23 +50,23 @@ const Notifications = () => {
     const startIndex = (currentPage - 1) * itemsPerPage;
     const currentData = filtered.slice(startIndex, startIndex + itemsPerPage);
 
-     // 🔒 Disable right-click
-  document.addEventListener('contextmenu', (e) => e.preventDefault());
+    // 🔒 Disable right-click
+    document.addEventListener('contextmenu', (e) => e.preventDefault());
 
-  // 🔒 Block DevTools shortcuts + Ctrl+P silently
-  document.addEventListener('keydown', (e) => {
-    const isBlockedKey =
-      e.key === 'F12' || // DevTools
-      e.key === 'F11' || // Fullscreen
-      (e.ctrlKey && e.shiftKey && (e.key.toLowerCase() === 'i' || e.key.toLowerCase() === 'j')) || // Ctrl+Shift+I/J
-      (e.ctrlKey && e.key.toLowerCase() === 'u') || // Ctrl+U (View Source)
-      (e.ctrlKey && e.key.toLowerCase() === 'p');   // Ctrl+P (Print)
+    // 🔒 Block DevTools shortcuts + Ctrl+P silently
+    document.addEventListener('keydown', (e) => {
+        const isBlockedKey =
+            e.key === 'F12' || // DevTools
+            e.key === 'F11' || // Fullscreen
+            (e.ctrlKey && e.shiftKey && (e.key.toLowerCase() === 'i' || e.key.toLowerCase() === 'j')) || // Ctrl+Shift+I/J
+            (e.ctrlKey && e.key.toLowerCase() === 'u') || // Ctrl+U (View Source)
+            (e.ctrlKey && e.key.toLowerCase() === 'p');   // Ctrl+P (Print)
 
-    if (isBlockedKey) {
-      e.preventDefault();
-      e.stopPropagation();
-    }
-  });
+        if (isBlockedKey) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+    });
 
 
 
@@ -115,7 +115,7 @@ const Notifications = () => {
                                 <Box display="flex" justifyContent="space-between" alignItems="center" >
                                     {/* Left: Applicant List Count */}
                                     <Typography fontSize="16px" fontWeight="bold" color="white" >
-                                        Applicant List:
+                                        Notifications List:
                                     </Typography>
 
                                     {/* Right: Pagination Controls */}
@@ -286,19 +286,33 @@ const Notifications = () => {
                                         <TableCell
                                             colSpan={10}
                                             sx={{
-                                                border: "2px solid maroon",
+                                                border: "3px solid maroon",
                                                 py: 0.5,
+                                                borderRadius: "5px",
                                                 fontSize: "12px",
                                                 textAlign: "left",
                                             }}
                                         >
                                             <Typography sx={{ fontWeight: "bold", fontSize: "16px", lineHeight: "1.2" }}>
-                                                {number}. {n.message} {/* <-- display the number */}
+                                                {number}. {n.message}
                                             </Typography>
-                                            <Typography sx={{ fontSize: "11px", color: "gray", lineHeight: "1.2" }}>
-                                                Applicant #: {n.applicant_number} | Type: {n.type} |{" "}
+
+                                            <Typography sx={{ fontSize: "14px", color: "gray", lineHeight: "1.2" }}>
+                                                Applicant #: {n.applicant_number || "N/A"} | Type: {n.type} |{" "}
                                                 {new Date(n.timestamp).toLocaleString()}
                                             </Typography>
+
+                                            <Typography sx={{ fontSize: "14px", lineHeight: "1.2" }}>
+                                                By:{" "}
+                                                <span style={{ color: "maroon", fontWeight: "bold" }}>
+                                                    {n.actor_name || "Unknown"}
+                                                </span>{" "}
+                                                -{" "}
+                                                <span style={{ color: "blue" }}>
+                                                    {n.actor_email || "System"}
+                                                </span>
+                                            </Typography>
+
                                         </TableCell>
                                     </TableRow>
                                 );

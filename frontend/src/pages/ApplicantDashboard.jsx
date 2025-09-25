@@ -585,8 +585,12 @@ const ApplicantDashboard = (props) => {
                           borderRadius: 3,
                           boxShadow: 3,
                           p: 2,
-                          width: 300,      // same width
-                          height: 223,     // same height
+                          transition: "transform 0.3s ease, box-shadow 0.3s ease",
+                          "&:hover": {
+                            transform: "scale(1.05)",
+                          },
+                          width: 245, // same width
+                          height: 275, // same height
                           display: "flex",
                           justifyContent: "center",
                           alignItems: "center",
@@ -598,6 +602,7 @@ const ApplicantDashboard = (props) => {
                           <Typography variant="h6" gutterBottom>
                             {title}
                           </Typography>
+
                           {title === "Application Form" && (
                             <button
                               style={{
@@ -634,12 +639,32 @@ const ApplicantDashboard = (props) => {
                               Start Application
                             </button>
                           )}
+
+                          {title === "Upload Requirements" && (
+                            <button
+                              style={{
+                                padding: "10px 20px",
+                                backgroundColor: "maroon",
+                                color: "white",
+                                border: "none",
+                                borderRadius: "8px",
+                                cursor: "pointer",
+                                marginTop: "10px",
+                              }}
+                              onClick={() => {
+                                window.location.href = "/requirements_uploader";
+                              }}
+                            >
+                              Upload Now
+                            </button>
+                          )}
                         </CardContent>
                       </Card>
                     </Grid>
                   ))}
                 </Grid>
               </Grid>
+
 
 
               {/* Row 2 - Notice directly below */}
@@ -651,11 +676,12 @@ const ApplicantDashboard = (props) => {
                     gap: 2,
                     p: 2,
                     marginLeft: "35px",
+
                     borderRadius: "10px",
                     backgroundColor: "#fffaf5",
                     border: "2px solid #6D2323",
                     boxShadow: "0px 2px 8px rgba(0, 0, 0, 0.05)",
-                    width: "615px", // same width as the two cards together
+                    width: "510px", // same width as the two cards together
                   }}
                 >
                   {/* Icon */}
@@ -666,6 +692,7 @@ const ApplicantDashboard = (props) => {
                       justifyContent: "center",
                       backgroundColor: "#6D2323",
                       borderRadius: "8px",
+
                       width: 50,
                       height: 50,
                       flexShrink: 0,
@@ -677,7 +704,7 @@ const ApplicantDashboard = (props) => {
                   {/* Text */}
                   <Typography sx={{ fontSize: "15px", fontFamily: "Arial" }}>
                     <strong style={{ color: "maroon" }}>Notice:</strong>&nbsp;
-                    <Typography component="span" sx={{ color: "maroon", fontWeight: "bold" }}>
+                    <Typography component="span" sx={{ color: "maroon", fontWeight: "bold", }}>
                       {allRequirementsCompleted
                         ? "Your application is registered."
                         : "Please complete all required documents to register your application."}
@@ -696,8 +723,8 @@ const ApplicantDashboard = (props) => {
                 marginLeft: "10px",
                 boxShadow: 3,
                 p: 2,
-                width: "390px",
-                height: "325px",
+                width: "490px",
+                height: "375px",
                 display: "flex",
                 border: "2px solid #800000",
                 flexDirection: "column",
@@ -728,6 +755,8 @@ const ApplicantDashboard = (props) => {
                         sx={{
                           mb: 2,
                           p: 1,
+                          width: 400,
+
                           borderRadius: 2,
                           border: "1px solid #ddd",
                           backgroundColor: "#fff8f6",
@@ -759,79 +788,79 @@ const ApplicantDashboard = (props) => {
                               onClick={() => setOpenImage(`http://localhost:5000/uploads/${a.file_path}`)}
                             />
 
-                         <Dialog
-  open={Boolean(openImage)}
-  onClose={() => setOpenImage(null)}
-  fullScreen
-  PaperProps={{
-    style: {
-      backgroundColor: "transparent", // fully transparent background
-      display: "flex",
-      justifyContent: "center",
-      alignItems: "center",
-      position: "relative",
-      boxShadow: "none",
-      cursor: "pointer", // indicate clickable outside
-    },
-  }}
->
-  {/* Clicking outside image closes dialog */}
-  <Box
-    onClick={() => setOpenImage(null)}
-    sx={{
-      position: "absolute",
-      top: 0,
-      left: 0,
-      width: "100%",
-      height: "100%",
-      zIndex: 1,
-    }}
-  />
+                            <Dialog
+                              open={Boolean(openImage)}
+                              onClose={() => setOpenImage(null)}
+                              fullScreen
+                              PaperProps={{
+                                style: {
+                                  backgroundColor: "transparent", // fully transparent background
+                                  display: "flex",
+                                  justifyContent: "center",
+                                  alignItems: "center",
+                                  position: "relative",
+                                  boxShadow: "none",
+                                  cursor: "pointer", // indicate clickable outside
+                                },
+                              }}
+                            >
+                              {/* Clicking outside image closes dialog */}
+                              <Box
+                                onClick={() => setOpenImage(null)}
+                                sx={{
+                                  position: "absolute",
+                                  top: 0,
+                                  left: 0,
+                                  width: "100%",
+                                  height: "100%",
+                                  zIndex: 1,
+                                }}
+                              />
 
-  {/* 🔙 Back Button on Top-Left */}
-  <IconButton
-    onClick={() => setOpenImage(null)}
-    sx={{
-      position: "absolute",
-      top: 20,
-      left: 20,
-      backgroundColor: "white",
-      width: 70,
-      height: 70,
-      display: "flex",
-      justifyContent: "center",
-      alignItems: "center",
-      zIndex: 2, // above clickable backdrop
-      "&:hover": { backgroundColor: "#f5f5f5" },
-    }}
-  >
-    <KeyboardBackspaceIcon sx={{ fontSize: 50, color: "black" }} />
-  </IconButton>
+                              {/* 🔙 Back Button on Top-Left */}
+                              <IconButton
+                                onClick={() => setOpenImage(null)}
+                                sx={{
+                                  position: "absolute",
+                                  top: 20,
+                                  left: 20,
+                                  backgroundColor: "white",
+                                  width: 70,
+                                  height: 70,
+                                  display: "flex",
+                                  justifyContent: "center",
+                                  alignItems: "center",
+                                  zIndex: 2, // above clickable backdrop
+                                  "&:hover": { backgroundColor: "#f5f5f5" },
+                                }}
+                              >
+                                <KeyboardBackspaceIcon sx={{ fontSize: 50, color: "black" }} />
+                              </IconButton>
 
-  {/* Fullscreen Image */}
-  <Box
-    onClick={(e) => e.stopPropagation()} // prevent closing when clicking the image
-    sx={{
-      position: "relative",
-      zIndex: 2,
-      display: "flex",
-      justifyContent: "center",
-      alignItems: "center",
-      maxWidth: "100%",
-      maxHeight: "100%",
-    }}
-  >
-    <img
-      src={openImage}
-      alt="Preview"
-      style={{
-        maxWidth: "100%",
-        maxHeight: "90%",
-        objectFit: "contain",
-      }}
-    />
-  </Box>
-</Dialog>
+                              {/* Fullscreen Image */}
+                              <Box
+                                onClick={(e) => e.stopPropagation()} // prevent closing when clicking the image
+                                sx={{
+                                  position: "relative",
+                                  zIndex: 2,
+                                  display: "flex",
+                                  justifyContent: "center",
+                                  alignItems: "center",
+                                  maxWidth: "100%",
+                                  maxHeight: "100%",
+                                }}
+                              >
+                                <img
+                                  src={openImage}
+                                  alt="Preview"
+                                  style={{
+                                    maxWidth: "100%",
+                                    maxHeight: "90%",
+                                    objectFit: "contain",
+                                  }}
+                                />
+                              </Box>
+                            </Dialog>
 
 
                           </>
@@ -858,7 +887,7 @@ const ApplicantDashboard = (props) => {
                 boxShadow: 3,
                 p: 2,
                 width: "425px",
-                height: "325px",
+                height: "375px",
                 display: "flex",
                 flexDirection: "column",
                 justifyContent: "flex-start",

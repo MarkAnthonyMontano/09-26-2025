@@ -713,9 +713,11 @@ const QualifyingExamScore = () => {
                     : (editScores[person.person_id]?.qualifying_interview_score ?? person.qualifying_interview_score ?? 0),
         };
 
+        // ✅ include user_person_id
         const payload = {
             qualifying_exam_score: updatedScores.qualifying_exam_score,
             qualifying_interview_score: updatedScores.qualifying_interview_score,
+            user_person_id: localStorage.getItem("person_id"),  // 👈 added
         };
 
         // 3️⃣ Auto-save using PUT
@@ -730,7 +732,10 @@ const QualifyingExamScore = () => {
 
             // 🔄 Cache offline
             const pending = JSON.parse(localStorage.getItem("pendingQualifying") || "[]");
-            localStorage.setItem("pendingQualifying", JSON.stringify([...pending, { applicant_number: person.applicant_number, ...payload }]));
+            localStorage.setItem(
+                "pendingQualifying",
+                JSON.stringify([...pending, { applicant_number: person.applicant_number, ...payload }])
+            );
         }
     };
 
@@ -916,13 +921,15 @@ const QualifyingExamScore = () => {
         const defaultMessage =
             `Dear ${applicant?.first_name || "Applicant"} ${applicant?.last_name || ""},
 
-Congratulations on passing the Interview/Qualifying Exam!
-Please submit your Original Documents at the Registrar's Office within 7 days.
-Failure to comply within 7 days may result in the slot being given to another applicant.
-This email is valid until ${formattedValidUntil}.
+Congratulations on passing the Interview/Qualifying Exam!  
+Please submit your Original Documents at the Registrar's Office within 7 days.  
+Submissions are accepted only during working hours, Monday to Friday, from 7:00 AM to 4:00 PM.  
+Failure to comply within 7 days may result in the slot being given to another applicant.  
+This email is valid until ${formattedValidUntil}.  
 
-Thank you,
-EARIST Registrar's Office`;
+Thank you,  
+EARIST Registrar's Office
+`;
 
         setSelectedApplicant(applicant?.applicant_number || null);
         setEmailMessage(defaultMessage);
@@ -946,7 +953,7 @@ EARIST Registrar's Office`;
             if (!applicant.emailAddress) continue;
 
             try {
-                // Send email
+                // 1️⃣ Send the actual email
                 await axios.post("http://localhost:5000/api/send-email", {
                     to: applicant.emailAddress,
                     subject: emailSubject,
@@ -954,7 +961,15 @@ EARIST Registrar's Office`;
                     senderName: emailSender,
                 });
 
-                // Mark as emailed
+                // 2️⃣ Log the notification
+                await axios.post("http://localhost:5000/api/log-email", {
+                    applicant_number: applicant.applicant_number,
+                    user_person_id: localStorage.getItem("person_id"),
+                    subject: emailSubject,
+                    customMessage: `📧 ${emailSubject} sent for Applicant #${applicant.applicant_number}`
+                });
+
+                // 3️⃣ Mark as emailed in your DB
                 await axios.put(
                     `http://localhost:5000/api/interview_applicants/${applicant.applicant_number}/action`
                 );
@@ -962,7 +977,6 @@ EARIST Registrar's Office`;
                 successCount++;
             } catch (err) {
                 console.error(`❌ Failed for ${applicant.applicant_number}`, err);
-                // Continue to next instead of breaking everything
             }
 
             // optional: small delay to avoid spam blocking (100–300ms)
@@ -983,6 +997,7 @@ EARIST Registrar's Office`;
         setConfirmOpen(false);
         setSelectedApplicant(null);
     };
+
 
 
     // Email fields - start empty
@@ -1008,63 +1023,63 @@ EARIST Registrar's Office`;
 
 
     const [acceptCount, setAcceptCount] = useState(10);
-const handleAcceptTop = async () => {
-    try {
-        if (!selectedDepartmentFilter) {
-            return setSnack({
-                open: true,
-                message: "Please select a department first.",
-                severity: "error",
-            });
-        }
-
-        if (!acceptCount || acceptCount <= 0) {
-            return setSnack({
-                open: true,
-                message: "Please enter a valid number of applicants to accept.",
-                severity: "error",
-            });
-        }
-
-        // Find the department object from your department list
-        const selectedDept = department.find(d => d.dprtmnt_name === selectedDepartmentFilter);
-        const departmentId = selectedDept?.dprtmnt_id;
-
-        if (!departmentId) {
-            return setSnack({
-                open: true,
-                message: "Department ID not found. Cannot accept applicants.",
-                severity: "error",
-            });
-        }
-
-        // Send request to backend to accept top applicants in this department
-        const { data } = await axios.put(
-            "http://localhost:5000/api/interview_applicants/accept-top",
-            {
-                count: acceptCount,
-                dprtmnt_id: departmentId,
+    const handleAcceptTop = async () => {
+        try {
+            if (!selectedDepartmentFilter) {
+                return setSnack({
+                    open: true,
+                    message: "Please select a department first.",
+                    severity: "error",
+                });
             }
-        );
 
-        setSnack({
-            open: true,
-            message: `Top ${acceptCount} applicants in ${selectedDepartmentFilter} are now accepted.`,
-            severity: "success",
-        });
+            if (!acceptCount || acceptCount <= 0) {
+                return setSnack({
+                    open: true,
+                    message: "Please enter a valid number of applicants to accept.",
+                    severity: "error",
+                });
+            }
 
-        console.log("Accepted applicants:", data.updated);
+            // Find the department object from your department list
+            const selectedDept = department.find(d => d.dprtmnt_name === selectedDepartmentFilter);
+            const departmentId = selectedDept?.dprtmnt_id;
 
-        fetchApplicants(); // refresh table
-    } catch (err) {
-        console.error("Error accepting top applicants:", err);
-        setSnack({
-            open: true,
-            message: err.response?.data?.message || "Failed to accept applicants.",
-            severity: "error",
-        });
-    }
-};
+            if (!departmentId) {
+                return setSnack({
+                    open: true,
+                    message: "Department ID not found. Cannot accept applicants.",
+                    severity: "error",
+                });
+            }
+
+            // Send request to backend to accept top applicants in this department
+            const { data } = await axios.put(
+                "http://localhost:5000/api/interview_applicants/accept-top",
+                {
+                    count: acceptCount,
+                    dprtmnt_id: departmentId,
+                }
+            );
+
+            setSnack({
+                open: true,
+                message: `Top ${acceptCount} applicants in ${selectedDepartmentFilter} are now accepted.`,
+                severity: "success",
+            });
+
+            console.log("Accepted applicants:", data.updated);
+
+            fetchApplicants(); // refresh table
+        } catch (err) {
+            console.error("Error accepting top applicants:", err);
+            setSnack({
+                open: true,
+                message: err.response?.data?.message || "Failed to accept applicants.",
+                severity: "error",
+            });
+        }
+    };
 
 
     return (
@@ -2021,14 +2036,6 @@ const handleAcceptTop = async () => {
                 </DialogTitle>
 
                 <DialogContent dividers sx={{ p: 3 }}>
-                    {/* Sender */}
-                    <TextField
-                        label="Sender"
-                        value={emailSender}
-                        fullWidth
-                        InputProps={{ readOnly: true }}
-                        sx={{ mb: 3 }}
-                    />
 
                     {/* Subject */}
                     <TextField

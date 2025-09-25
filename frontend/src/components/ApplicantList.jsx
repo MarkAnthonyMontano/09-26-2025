@@ -183,38 +183,59 @@ const ApplicantList = () => {
         }
     };
 
-    // ✅ Auto-updates registrar_status when submitted_documents changes
+    const [confirmOpen, setConfirmOpen] = useState(false);
+    const [confirmAction, setConfirmAction] = useState(null); // holds which action to confirm
+    const [confirmMessage, setConfirmMessage] = useState("");
+
+
     const handleSubmittedDocumentsChange = async (upload_id, checked, person_id) => {
         try {
-            const submittedValue = checked ? 1 : 0;
-            const registrarValue = checked ? 1 : 0;
-            const requirementsValue = checked ? 1 : 0; // ✅ turn into 1 if checked
+            const res = await axios.put(
+                `http://localhost:5000/api/submitted-documents/${upload_id}`,
+                { submitted_documents: checked ? 1 : 0 }
+            );
 
-            // Update requirement_uploads
-            await axios.put(`http://localhost:5000/api/submitted-documents/${upload_id}`, {
-                submitted_documents: submittedValue,
-                registrar_status: registrarValue,
-            });
+            // kung lahat complete -> update registrar_status = 1
+            if (checked && res.data.allCompleted) {
+                await handleRegistrarStatusChange(person_id, 1);
+                setSnack({ open: true, message: "All documents completed ✅ Registrar status set to Submitted", severity: "success" });
+            }
+            // kung na-uncheck -> balik registrar_status = 0
+            else if (!checked) {
+                await handleRegistrarStatusChange(person_id, 0);
+                setSnack({ open: true, message: "Marked as Unsubmitted ❌", severity: "warning" });
+            }
 
-            // ✅ Update person_status_table.requirements
-            await axios.put(`http://localhost:5000/api/update-requirements/${person_id}`, {
-                requirements: requirementsValue,
-            });
-
-            fetchApplicants(); // refresh
+            fetchApplicants(); // refresh table data
         } catch (err) {
             console.error("❌ Failed to update submitted documents:", err);
         }
     };
 
 
-    // ✅ Manual registrar override
+
     const handleRegistrarStatusChange = async (person_id, status) => {
         try {
+            // Optimistic UI update para sabay silang magreflect
+            setPersons((prev) =>
+                prev.map((p) =>
+                    p.person_id === person_id
+                        ? {
+                            ...p,
+                            registrar_status: status,
+                            submitted_documents: status, // sync with checkbox
+                            remarks: status ? 1 : 0,
+                            missing_documents: status ? [] : null,
+                        }
+                        : p
+                )
+            );
+
             await axios.put(`http://localhost:5000/api/registrar-status/${person_id}`, {
                 registrar_status: status,
             });
-            fetchApplicants(); // refresh
+
+            fetchApplicants();
         } catch (err) {
             console.error("❌ Failed to update registrar status:", err);
         }
@@ -1344,6 +1365,30 @@ const ApplicantList = () => {
                             </TableCell>
                         </TableRow>
                     </TableHead>
+                    {/* --- Confirmation Dialog --- */}
+                    <Dialog open={confirmOpen} onClose={() => setConfirmOpen(false)}>
+                        <DialogTitle>Confirm Action</DialogTitle>
+                        <DialogContent>
+                            {confirmMessage || "Are you sure you want to update this applicant’s status?"}
+                        </DialogContent>
+                        <DialogActions>
+                            <Button onClick={() => setConfirmOpen(false)} color="error">
+                                Cancel
+                            </Button>
+                            <Button
+                                onClick={async () => {
+                                    if (confirmAction) await confirmAction();
+                                    setConfirmOpen(false);
+                                    fetchApplicants();
+                                }}
+                                color="success"
+                                variant="contained"
+                            >
+                                Yes, Confirm
+                            </Button>
+                        </DialogActions>
+                    </Dialog>
+
                     <TableBody>
                         {currentPersons.map((person, index) => (
                             <TableRow key={person.person_id}>
@@ -1356,24 +1401,28 @@ const ApplicantList = () => {
                                 <TableCell sx={{ textAlign: "center", border: "1px solid maroon" }}>
                                     <Checkbox
                                         checked={Number(person.submitted_documents) === 1}
-                                        onChange={async (e) => {
+                                        onChange={(e) => {
                                             const checked = e.target.checked;
-
-                                            // Optimistically update UI first
-                                            setPersons((prev) =>
-                                                prev.map((p) =>
-                                                    p.person_id === person.person_id
-                                                        ? { ...p, submitted_documents: checked ? 1 : 0 }
-                                                        : p
-                                                )
+                                            setConfirmMessage(
+                                                `Are you sure you want to mark this applicant’s Original Documents as ${checked ? "Submitted" : "Unsubmitted"}?`
                                             );
-
-                                            // Then update backend
-                                            await handleSubmittedDocumentsChange(
-                                                person.upload_id,
-                                                checked,
-                                                person.person_id
-                                            );
+                                            setConfirmAction(() => async () => {
+                                                // Optimistic UI update
+                                                setPersons((prev) =>
+                                                    prev.map((p) =>
+                                                        p.person_id === person.person_id
+                                                            ? { ...p, submitted_documents: checked ? 1 : 0 }
+                                                            : p
+                                                    )
+                                                );
+                                                // Call backend
+                                                await handleSubmittedDocumentsChange(
+                                                    person.upload_id,
+                                                    checked,
+                                                    person.person_id
+                                                );
+                                            });
+                                            setConfirmOpen(true);
                                         }}
                                         sx={{
                                             color: "maroon",
@@ -1384,10 +1433,14 @@ const ApplicantList = () => {
                                     />
                                 </TableCell>
 
-
                                 {/* Applicant Number */}
                                 <TableCell
-                                    sx={{ textAlign: "center", border: "1px solid maroon", color: "blue", cursor: "pointer" }}
+                                    sx={{
+                                        textAlign: "center",
+                                        border: "1px solid maroon",
+                                        color: "blue",
+                                        cursor: "pointer",
+                                    }}
                                     onClick={() => handleRowClick(person.person_id)}
                                 >
                                     {person.applicant_number ?? "N/A"}
@@ -1395,7 +1448,12 @@ const ApplicantList = () => {
 
                                 {/* Applicant Name */}
                                 <TableCell
-                                    sx={{ textAlign: "left", border: "1px solid maroon", color: "blue", cursor: "pointer" }}
+                                    sx={{
+                                        textAlign: "left",
+                                        border: "1px solid maroon",
+                                        color: "blue",
+                                        cursor: "pointer",
+                                    }}
                                     onClick={() => handleRowClick(person.person_id)}
                                 >
                                     {`${person.last_name}, ${person.first_name} ${person.middle_name ?? ""} ${person.extension ?? ""}`}
@@ -1404,7 +1462,8 @@ const ApplicantList = () => {
                                 {/* Program */}
                                 <TableCell sx={{ textAlign: "center", border: "1px solid maroon" }}>
                                     {curriculumOptions.find(
-                                        (item) => item.curriculum_id?.toString() === person.program?.toString()
+                                        (item) =>
+                                            item.curriculum_id?.toString() === person.program?.toString()
                                     )?.program_code ?? "N/A"}
                                 </TableCell>
 
@@ -1434,56 +1493,130 @@ const ApplicantList = () => {
                                     {person.document_status || "On process"}
                                 </TableCell>
 
-                                {/* 📋 Missing Docs Button */}
-                                {/* 📋 Missing Docs Button */}
-                                <TableCell sx={{ textAlign: "center", border: "1px solid maroon" }}>
-                                    <Button
-                                        variant="outlined"
-                                        size="small"
-                                        onClick={() => handleOpenDialog(person)}
+                                <TableCell
+                                    sx={{
+                                        border: "1px solid maroon",
+                                        textAlign: "center",
+                                        verticalAlign: "middle",   // 🔑 force cell content to middle
+                                        p: 0,
+                                    }}
+                                >
+                                    <Box
                                         sx={{
-                                            backgroundColor:
-                                                Array.isArray(person.missing_documents) && person.missing_documents.length > 0
-                                                    ? "#FFD580" // orange if has missing documents
-                                                    : "#D6F0FF", // light blue if none
-                                            borderColor: "maroon",
-                                            color: "black",
-                                            fontWeight: "bold",
-                                            "&:hover": {
-                                                backgroundColor:
-                                                    Array.isArray(person.missing_documents) && person.missing_documents.length > 0
-                                                        ? "#FFC04D"
-                                                        : "#B9E3FF",
-                                            },
+                                            display: "flex",
+                                            justifyContent: "center",
+                                            alignItems: "center",
+                                            height: "100%",          // fill full cell height
+                                            minHeight: "42px",       // 🔑 uniform height para lahat pantay
                                         }}
                                     >
-                                        📋 Missing Docs
-                                    </Button>
+                                        <Button
+                                            variant="outlined"
+                                            size="small"
+                                            onClick={() => handleOpenDialog(person)}
+                                            sx={{
+                                                width: "160px",
+                                                backgroundColor:
+                                                    person.submitted_documents === 1 &&
+                                                        person.registrar_status === 1 &&
+                                                        Array.isArray(person.missing_documents) &&
+                                                        person.missing_documents.length === 0
+                                                        ? "#4CAF50"
+                                                        : Array.isArray(person.missing_documents) &&
+                                                            person.missing_documents.length > 0
+                                                            ? "#FFD580"
+                                                            : "#D6F0FF",
+                                                borderColor: "maroon",
+                                                color:
+                                                    person.submitted_documents === 1 &&
+                                                        person.registrar_status === 1 &&
+                                                        Array.isArray(person.missing_documents) &&
+                                                        person.missing_documents.length === 0
+                                                        ? "white"
+                                                        : "black",
+                                                fontWeight: "bold",
+                                                fontSize: "0.875rem",
+                                                whiteSpace: "nowrap",
+                                                "&:hover": {
+                                                    backgroundColor:
+                                                        person.submitted_documents === 1 &&
+                                                            person.registrar_status === 1 &&
+                                                            Array.isArray(person.missing_documents) &&
+                                                            person.missing_documents.length === 0
+                                                            ? "#45A049"
+                                                            : Array.isArray(person.missing_documents) &&
+                                                                person.missing_documents.length > 0
+                                                                ? "#FFC04D"
+                                                                : "#B9E3FF",
+                                                },
+                                            }}
+                                        >
+                                            {person.submitted_documents === 1 &&
+                                                person.registrar_status === 1 &&
+                                                Array.isArray(person.missing_documents) &&
+                                                person.missing_documents.length === 0
+                                                ? "✅ Completed"
+                                                : "📋 Missing Docs"}
+                                        </Button>
+                                    </Box>
                                 </TableCell>
+
 
 
                                 {/* Registrar Status */}
                                 <TableCell sx={{ textAlign: "center", border: "1px solid maroon" }}>
                                     {person.registrar_status === 1 ? (
-                                        <Box sx={{ background: "#4CAF50", color: "white", borderRadius: 1, p: 0.5 }}>
+                                        <Box
+                                            sx={{
+                                                background: "#4CAF50",
+                                                color: "white",
+                                                borderRadius: 1,
+                                                p: 0.5,
+                                            }}
+                                        >
                                             <Typography sx={{ fontWeight: "bold" }}>Submitted</Typography>
                                         </Box>
                                     ) : person.registrar_status === 0 ? (
-                                        <Box sx={{ background: "#F44336", color: "white", borderRadius: 1, p: 0.5 }}>
-                                            <Typography sx={{ fontWeight: "bold" }}>Unsubmitted / Incomplete</Typography>
+                                        <Box
+                                            sx={{
+                                                background: "#F44336",
+                                                color: "white",
+                                                borderRadius: 1,
+                                                p: 0.5,
+                                            }}
+                                        >
+                                            <Typography sx={{ fontWeight: "bold" }}>
+                                                Unsubmitted / Incomplete
+                                            </Typography>
                                         </Box>
                                     ) : (
                                         <Box display="flex" justifyContent="center" gap={1}>
                                             <Button
                                                 variant="contained"
-                                                onClick={() => handleRegistrarStatusChange(person.person_id, 1)}
+                                                onClick={() => {
+                                                    setConfirmMessage(
+                                                        "Are you sure you want to set Registrar Status to Submitted?"
+                                                    );
+                                                    setConfirmAction(() => async () => {
+                                                        await handleRegistrarStatusChange(person.person_id, 1);
+                                                    });
+                                                    setConfirmOpen(true);
+                                                }}
                                                 sx={{ backgroundColor: "green", color: "white" }}
                                             >
                                                 Submitted
                                             </Button>
                                             <Button
                                                 variant="contained"
-                                                onClick={() => handleRegistrarStatusChange(person.person_id, 0)}
+                                                onClick={() => {
+                                                    setConfirmMessage(
+                                                        "Are you sure you want to set Registrar Status to Unsubmitted?"
+                                                    );
+                                                    setConfirmAction(() => async () => {
+                                                        await handleRegistrarStatusChange(person.person_id, 0);
+                                                    });
+                                                    setConfirmOpen(true);
+                                                }}
                                                 sx={{ backgroundColor: "red", color: "white" }}
                                             >
                                                 Unsubmitted
@@ -1495,21 +1628,51 @@ const ApplicantList = () => {
                         ))}
                     </TableBody>
 
+
+
                     <Dialog open={openDialog} onClose={handleCloseDialog}>
-                        <DialogTitle>Mark Missing Documents</DialogTitle>
+                        <DialogTitle
+                            sx={{
+                                fontWeight: "bold",
+                                textAlign: "center",
+                                color:
+                                    Array.isArray(activePerson?.missing_documents) &&
+                                        activePerson.missing_documents.length === 0 &&
+                                        activePerson?.submitted_documents === 1 &&
+                                        activePerson?.registrar_status === 1
+                                        ? "#4CAF50"
+                                        : "maroon",
+                            }}
+                        >
+                            {Array.isArray(activePerson?.missing_documents) &&
+                                activePerson.missing_documents.length === 0 &&
+                                activePerson?.submitted_documents === 1 &&
+                                activePerson?.registrar_status === 1
+                                ? "✅ Completed All Documents"
+                                : "Mark Missing Documents"}
+                        </DialogTitle>
+
                         <DialogContent>
                             {documentOptions.map((doc) => {
                                 const selectedArray = Array.isArray(activePerson?.missing_documents)
                                     ? activePerson.missing_documents
                                     : [];
 
+                                // 👉 Completed lang kung walang missing docs + naka-submit
+                                const isCompleted =
+                                    selectedArray.length === 0 &&
+                                    activePerson?.submitted_documents === 1 &&
+                                    activePerson?.registrar_status === 1;
+
                                 return (
                                     <FormControlLabel
                                         key={doc.key}
                                         control={
                                             <Checkbox
-                                                checked={selectedArray.includes(doc.key)}
+                                                checked={isCompleted ? true : selectedArray.includes(doc.key)}
+                                                disabled={isCompleted} // disable only kapag completed talaga
                                                 onChange={(e) => {
+                                                    if (isCompleted) return; // block changes if completed
                                                     const updated = e.target.checked
                                                         ? [...selectedArray, doc.key]
                                                         : selectedArray.filter((x) => x !== doc.key);
@@ -1524,15 +1687,27 @@ const ApplicantList = () => {
                                     />
                                 );
                             })}
-
                         </DialogContent>
+
                         <DialogActions>
                             <Button onClick={handleCloseDialog}>Cancel</Button>
-                            <Button variant="contained" onClick={handleSaveMissingDocs} sx={{ background: "maroon" }}>
-                                Save
-                            </Button>
+                            {!(
+                                Array.isArray(activePerson?.missing_documents) &&
+                                activePerson.missing_documents.length === 0 &&
+                                activePerson?.submitted_documents === 1 &&
+                                activePerson?.registrar_status === 1
+                            ) && (
+                                    <Button
+                                        variant="contained"
+                                        onClick={handleSaveMissingDocs}
+                                        sx={{ background: "maroon" }}
+                                    >
+                                        Save
+                                    </Button>
+                                )}
                         </DialogActions>
                     </Dialog>
+
 
                 </Table>
             </TableContainer>

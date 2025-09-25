@@ -499,7 +499,8 @@ Please bring the following requirements:`
             applicant_numbers: assignedApplicants,
             subject: emailSubject,
             senderName: emailSender,
-            message: emailMessage
+            message: emailMessage,
+            user_person_id: loggedInPersonId,
         });
 
         socket.once("send_schedule_emails_result", (emailRes) => {
@@ -977,7 +978,7 @@ Please bring the following requirements:`
                         </Box>
 
                         {/* Sort Order */}
-                   
+
                     </Box>
 
 
@@ -1041,20 +1042,20 @@ Please bring the following requirements:`
                 {/* === Filters Row: Department + Program + School Year + Semester === */}
                 <Box display="flex" alignItems="center" gap={3} mb={2} flexWrap="wrap">
                     {/* Department Filter */}
-                         <Box display="flex" alignItems="center" gap={1}>
-                            <Typography fontSize={13} sx={{ minWidth: "80px", textAlign: "right" }}>
-                                Exam Rating:
-                            </Typography>
-                            <TextField
-                                type="number"
-                                size="small"
-                                label="Input Rating"
-                                value={exactRating}
-                                onChange={(e) => setExactRating(e.target.value)}
-                                sx={{ width: 150 }}
-                            />
+                    <Box display="flex" alignItems="center" gap={1}>
+                        <Typography fontSize={13} sx={{ minWidth: "80px", textAlign: "right" }}>
+                            Exam Rating:
+                        </Typography>
+                        <TextField
+                            type="number"
+                            size="small"
+                            label="Input Rating"
+                            value={exactRating}
+                            onChange={(e) => setExactRating(e.target.value)}
+                            sx={{ width: 150 }}
+                        />
 
-                        </Box>
+                    </Box>
                     <Box display="flex" alignItems="center" gap={1}>
                         <Typography fontSize={13} sx={{ minWidth: "70px" }}>Department:</Typography>
                         <FormControl size="small" sx={{ width: "250px" }}>
@@ -1485,79 +1486,79 @@ Please bring the following requirements:`
             </Snackbar>
 
 
-         <Dialog
-  open={confirmOpen}
-  onClose={() => setConfirmOpen(false)}
-  maxWidth="md"
-  fullWidth
->
-  {/* Title with maroon background + white text */}
-  <DialogTitle sx={{ bgcolor: "#800000", color: "white" }}>
-    ✉️ Edit & Send Email
-  </DialogTitle>
+            <Dialog
+                open={confirmOpen}
+                onClose={() => setConfirmOpen(false)}
+                maxWidth="md"
+                fullWidth
+            >
+                {/* Title with maroon background + white text */}
+                <DialogTitle sx={{ bgcolor: "#800000", color: "white" }}>
+                    ✉️ Edit & Send Email
+                </DialogTitle>
 
-  <DialogContent dividers sx={{ p: 3 }}>
-    {/* Sender */}
-    <TextField
-      label="Sender"
-      value={emailSender}
-      fullWidth
-      InputProps={{ readOnly: true }}
-      sx={{ mb: 3 }}
-    />
+                <DialogContent dividers sx={{ p: 3 }}>
+                    {/* Sender */}
+                    <TextField
+                        label="Sender"
+                        value={emailSender}
+                        fullWidth
+                        InputProps={{ readOnly: true }}
+                        sx={{ mb: 3 }}
+                    />
 
-    {/* Subject */}
-    <TextField
-      label="Email Subject"
-      value={emailSubject}
-      onChange={(e) => setEmailSubject(e.target.value)}
-      fullWidth
-      sx={{ mb: 3 }}
-    />
+                    {/* Subject */}
+                    <TextField
+                        label="Email Subject"
+                        value={emailSubject}
+                        onChange={(e) => setEmailSubject(e.target.value)}
+                        fullWidth
+                        sx={{ mb: 3 }}
+                    />
 
-    {/* Message */}
-    <TextField
-      label="Message"
-      value={emailMessage}
-      onChange={(e) => setEmailMessage(e.target.value)}
-      fullWidth
-      multiline
-      minRows={10}
-      placeholder="Write your message here..."
-      sx={{
-        fontFamily: "monospace",
-        whiteSpace: "pre-wrap",
-      }}
-    />
+                    {/* Message */}
+                    <TextField
+                        label="Message"
+                        value={emailMessage}
+                        onChange={(e) => setEmailMessage(e.target.value)}
+                        fullWidth
+                        multiline
+                        minRows={10}
+                        placeholder="Write your message here..."
+                        sx={{
+                            fontFamily: "monospace",
+                            whiteSpace: "pre-wrap",
+                        }}
+                    />
 
-    <Typography
-      variant="caption"
-      color="gray"
-      sx={{ display: "block", mt: 2 }}
-    >
-      🔑 Available placeholders: {"{first_name}, {last_name}, {applicant_number}, {day}, {room}, {start_time}, {end_time}"}
-    </Typography>
-  </DialogContent>
+                    <Typography
+                        variant="caption"
+                        color="gray"
+                        sx={{ display: "block", mt: 2 }}
+                    >
+                        🔑 Available placeholders: {"{first_name}, {last_name}, {applicant_number}, {day}, {room}, {start_time}, {end_time}"}
+                    </Typography>
+                </DialogContent>
 
-  <DialogActions sx={{ p: 2, justifyContent: "space-between" }}>
-    <Button
-      onClick={() => setConfirmOpen(false)}
-      color="error"
-      variant="outlined"
-    >
-      Cancel
-    </Button>
+                <DialogActions sx={{ p: 2, justifyContent: "space-between" }}>
+                    <Button
+                        onClick={() => setConfirmOpen(false)}
+                        color="error"
+                        variant="outlined"
+                    >
+                        Cancel
+                    </Button>
 
-    <Button
-      onClick={confirmSendEmails}
-      color="success"
-      variant="contained"
-      sx={{ minWidth: "140px", height: "40px" }}
-    >
-      Send Emails
-    </Button>
-  </DialogActions>
-</Dialog>
+                    <Button
+                        onClick={confirmSendEmails}
+                        color="success"
+                        variant="contained"
+                        sx={{ minWidth: "140px", height: "40px" }}
+                    >
+                        Send Emails
+                    </Button>
+                </DialogActions>
+            </Dialog>
 
 
 

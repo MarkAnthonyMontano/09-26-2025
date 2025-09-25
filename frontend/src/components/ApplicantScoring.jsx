@@ -34,6 +34,7 @@ import HowToRegIcon from "@mui/icons-material/HowToReg";
 import ListAltIcon from "@mui/icons-material/ListAlt";
 import SchoolIcon from '@mui/icons-material/School';        // For Entrance Examination Scores
 import FactCheckIcon from '@mui/icons-material/FactCheck';  // For Qualifying Examination Scores
+import _ from "lodash";
 
 
 const ApplicantList = () => {
@@ -54,13 +55,13 @@ const ApplicantList = () => {
 
 
     const tabs = [
-          { label: "Applicant List", to: "/applicant_list", icon: <ListAltIcon /> },
-          { label: "Applicant Form", to: "/admin_dashboard1", icon: <PersonIcon /> },
-          { label: "Documents Submitted", to: "/student_requirements", icon: <DescriptionIcon /> },
-          { label: "Entrance Examination Scores", to: "/applicant_scoring", icon: <SchoolIcon /> },
-          { label: "Qualifying / Interview Examination Scores", to: "/qualifying_exam_scores", icon: <FactCheckIcon /> },
-          { label: "Medical Clearance", to: "/medical_clearance", icon: <LocalHospitalIcon /> },
-          { label: "Student Numbering", to: "/student_numbering", icon: <HowToRegIcon /> },
+        { label: "Applicant List", to: "/applicant_list", icon: <ListAltIcon /> },
+        { label: "Applicant Form", to: "/admin_dashboard1", icon: <PersonIcon /> },
+        { label: "Documents Submitted", to: "/student_requirements", icon: <DescriptionIcon /> },
+        { label: "Entrance Examination Scores", to: "/applicant_scoring", icon: <SchoolIcon /> },
+        { label: "Qualifying / Interview Examination Scores", to: "/qualifying_exam_scores", icon: <FactCheckIcon /> },
+        { label: "Medical Clearance", to: "/medical_clearance", icon: <LocalHospitalIcon /> },
+        { label: "Student Numbering", to: "/student_numbering", icon: <HowToRegIcon /> },
     ];
     const navigate = useNavigate();
     const [activeStep, setActiveStep] = useState(3);
@@ -585,18 +586,22 @@ const ApplicantList = () => {
 
     const [editScores, setEditScores] = useState({});
 
-    // mimic Dashboard1's handleUpdate
-    const handleUpdateScore = async (payload) => {
-        try {
-            await axios.post("http://localhost:5000/exam/save", payload);
-            console.log("✅ Auto-saved score:", payload);
-        } catch (error) {
-            console.error("❌ Auto-save failed (offline?) -> caching:", payload);
-            // store unsaved payload in localStorage
-            const pending = JSON.parse(localStorage.getItem("pendingScores") || "[]");
-            localStorage.setItem("pendingScores", JSON.stringify([...pending, payload]));
-        }
-    };
+
+    // run on mount + when online again (to sync pending scores)
+    // ✅ Debounced save (1s after last change)
+    const debouncedSave = useRef(
+        _.debounce(async (payload) => {
+            try {
+                await axios.post("http://localhost:5000/exam/save", payload);
+                console.log("✅ Debounced save:", payload);
+            } catch (error) {
+                console.error("❌ Debounced save failed:", error);
+                // cache if offline
+                const pending = JSON.parse(localStorage.getItem("pendingScores") || "[]");
+                localStorage.setItem("pendingScores", JSON.stringify([...pending, payload]));
+            }
+        }, 1000) // waits 1s after last input
+    ).current;
 
     // run on mount + when online again (to sync pending scores)
     useEffect(() => {
@@ -621,9 +626,10 @@ const ApplicantList = () => {
         return () => window.removeEventListener("online", syncPendingScores);
     }, []);
 
-    // now mimic Dashboard1's handleChange for exam scoring
+    // just call it directly, no debounce
+    // just call /exam/save directly
     const handleScoreChange = (person, field, value) => {
-        // 1️⃣ Update UI instantly
+        // update UI state
         setEditScores(prev => ({
             ...prev,
             [person.person_id]: {
@@ -632,7 +638,7 @@ const ApplicantList = () => {
             },
         }));
 
-        // 2️⃣ Build payload using *new value for this field* + old values for others
+        // build updated scores
         const updatedScores = {
             english: field === "english" ? value : (editScores[person.person_id]?.english ?? person.english ?? 0),
             science: field === "science" ? value : (editScores[person.person_id]?.science ?? person.science ?? 0),
@@ -644,19 +650,20 @@ const ApplicantList = () => {
         const payload = {
             applicant_number: person.applicant_number,
             ...updatedScores,
-            final_rating:
-                (
-                    Number(updatedScores.english || 0) +
-                    Number(updatedScores.science || 0) +
-                    Number(updatedScores.filipino || 0) +
-                    Number(updatedScores.math || 0) +
-                    Number(updatedScores.abstract || 0)
-                ) / 5,
-            user: localStorage.getItem("email"),
+            final_rating: (
+                Number(updatedScores.english || 0) +
+                Number(updatedScores.science || 0) +
+                Number(updatedScores.filipino || 0) +
+                Number(updatedScores.math || 0) +
+                Number(updatedScores.abstract || 0)
+            ) / 5,
+            user_person_id: localStorage.getItem("person_id"), // ✅ send person_id instead
         };
 
-        // 3️⃣ Auto-save immediately (like Dashboard1 handleUpdate)
-        handleUpdateScore(payload);
+        // send once per change
+        axios.post("http://localhost:5000/exam/save", payload)
+            .then(() => console.log("✅ Score saved:", payload))
+            .catch(err => console.error("❌ Save failed:", err));
     };
 
 
@@ -1116,7 +1123,7 @@ const ApplicantList = () => {
                         </Box>
 
 
-                      
+
 
                     </Box>
 
